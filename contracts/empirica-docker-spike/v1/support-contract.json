@@ -153,6 +153,8 @@
     {"tier": 1, "host": "linux-rootful", "architecture": "amd64", "store": "either", "status": "live-qualification-required"},
     {"tier": 1, "host": "linux-rootless", "architecture": "amd64", "store": "either", "status": "live-qualification-required"},
     {"tier": 2, "host": "docker-desktop-macos", "architecture": "amd64", "store": "either", "status": "live-qualification-required"},
-    {"tier": 2, "host": "linux-rootful", "architecture": "arm64", "store": "either", "status": "live-qualification-required"}
+    {"tier": 2, "host": "linux-rootful", "architecture": "arm64", "store": "either", "status": "live-qualification-required"},
+    {"tier": 2, "host": "colima-macos", "architecture": "arm64", "store": "either", "status": "live-qualification-required"},
+    {"tier": 2, "host": "colima-macos", "architecture": "amd64", "store": "either", "status": "live-qualification-required"}
   ]
 }
