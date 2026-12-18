@@ -120,7 +120,7 @@
       "required": ["tier", "host", "architecture", "store", "status"],
       "properties": {
         "tier": {"enum": [1, 2]},
-        "host": {"enum": ["linux-rootful", "linux-rootless", "docker-desktop-macos"]},
+        "host": {"enum": ["linux-rootful", "linux-rootless", "docker-desktop-macos", "colima-macos"]},
         "architecture": {"enum": ["amd64", "arm64"]}, "store": {"enum": ["classic", "containerd", "either"]},
         "status": {"enum": ["fixture-proven", "live-qualification-required"]}
       }
