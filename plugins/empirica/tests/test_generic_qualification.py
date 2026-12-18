@@ -200,7 +200,7 @@ class CandidateQualificationTests(unittest.TestCase):
         for index, (detail, reason) in enumerate((
             ("resource-limits-unavailable: Docker SwapLimit must be enabled",
              qualification.QualificationReason.RESOURCE_LIMITS_UNAVAILABLE),
-            ("macOS support requires Docker Desktop",
+            ("macOS support requires Docker Desktop or a Colima profile socket in the account's home",
              qualification.QualificationReason.CAPABILITY_UNAVAILABLE),
         )):
             cell = self.root / f"specific-{index}"
