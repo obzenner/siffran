@@ -128,6 +128,42 @@ def _security_options(value: object) -> tuple[str, ...]:
     return options
 
 
+# Profile names the gate admits: alphanumeric runs joined by single ".", "_" or "-". This is
+# a shape rule, not Lima's naming rule: it admits some names Colima never creates (such as
+# "x.yml"), which is harmless because the gate checks shape only; every other name is refused.
+_COLIMA_PROFILE = re.compile(r"^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$")
+
+
+def _account_home() -> Path | None:
+    """The account's home from the user database, not ``$HOME``: the same lookup the Docker
+    CLI makes when passive discovery runs it without ``HOME``. Only Darwin reaches this."""
+    import pwd
+    try:
+        return Path(pwd.getpwuid(os.getuid()).pw_dir)
+    except KeyError:
+        return None
+
+
+def _colima_profile_socket(endpoint: str, context: str) -> bool:
+    """Whether ``endpoint`` and ``context`` have Colima's shape under the account's home.
+
+    Colima v0.4.0+ serves profile P at ``~/.colima/P/docker.sock`` and names its Docker context
+    ``colima`` for P == "default", else ``colima-P``. This checks that shape, not which engine
+    serves the socket: the five qualification probes are the evidence for the engine. Any other
+    shape (``COLIMA_HOME``, an XDG config directory, a case variant, a home of "/") is refused.
+    """
+    home = _account_home()
+    if home is None or home == Path(home.anchor):
+        return False
+    socket = Path(endpoint.removeprefix("unix://"))
+    if socket.name != "docker.sock" or socket.parent.parent != home / ".colima":
+        return False
+    profile = socket.parent.name
+    if _COLIMA_PROFILE.fullmatch(profile) is None:
+        return False
+    return context == ("colima" if profile == "default" else f"colima-{profile}")
+
+
 def validate_runtime(value: object) -> dict[str, Any]:
     if type(value) is not dict or not RUNTIME_REQUIRED.issubset(value):
         raise GenericQualificationError("Docker runtime facts are incomplete")
@@ -165,8 +201,10 @@ def validate_runtime(value: object) -> dict[str, Any]:
     identity = (runtime["platform_name"] + " " + runtime["operating_system"]).lower()
     if "docker" not in identity:
         raise GenericQualificationError("server is not a genuine Docker Engine or Desktop")
-    if runtime["host_os"] == "Darwin" and "docker desktop" not in identity:
-        raise GenericQualificationError("macOS support requires Docker Desktop")
+    if (runtime["host_os"] == "Darwin" and "docker desktop" not in identity
+            and not _colima_profile_socket(runtime["endpoint"], runtime["context"])):
+        raise GenericQualificationError(
+            "macOS support requires Docker Desktop or a Colima profile socket in the account's home")
     if runtime["discovery_reads"] != 5:
         raise GenericQualificationError("Docker passive discovery read count differs")
     return json.loads(json.dumps(runtime))

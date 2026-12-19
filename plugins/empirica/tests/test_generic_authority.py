@@ -5,8 +5,10 @@ import copy
 import json
 import sys
 import time
+import os
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from adapters.sandbox import generic_authority as authority
 from adapters.sandbox import generic_qualification as qualification
@@ -45,9 +47,27 @@ def desktop_runtime():
                    seccomp="name=seccomp,profile=builtin")
 
 
-def qualification_record(profile="docker-isolated-v1"):
+def colima_runtime(*, endpoint="/Users/me/.colima/default/docker.sock", context="colima",
+                   platform_name="Docker Engine - Community",
+                   operating_system="Ubuntu 24.04.3 LTS"):
+    # The identity strings are placeholders until a live Colima capture pins them in the fixture.
+    value = runtime(host_os="Darwin", server_arch="aarch64", host_arch="arm64",
+                    platform_name=platform_name, operating_system=operating_system,
+                    seccomp="name=seccomp,profile=builtin")
+    value["endpoint"], value["context"] = "unix://" + endpoint, context
+    return value
+
+
+def as_account(home):
+    """Make the gate's user-database lookup answer ``home``."""
+    return mock.patch.object(authority, "_account_home", return_value=Path(home))
+
+
+def qualification_record(profile="docker-isolated-v1", runtime_facts=None):
+    raw_arch = "x86_64" if runtime_facts is None else runtime_facts["server_raw_architecture"]
     image = qualification.QualificationImage(
-        "busybox:local", D1, "linux", "linux", "x86_64", "amd64", ())
+        "busybox:local", D1, "linux", "linux", raw_arch,
+        "amd64" if raw_arch == "x86_64" else "arm64", ())
     probes = tuple(qualification.ProbeObservation(
         name, expected, expected, D0, True, index + 1,
         name == "network-profile" and profile == "docker-networked-v1",
@@ -55,7 +75,7 @@ def qualification_record(profile="docker-isolated-v1"):
         for index, (name, expected) in enumerate(zip(
             qualification.PROBE_ORDER, qualification.PROBE_EXPECTED)))
     return qualification.build_candidate_record(
-        profile, runtime(), D0, image, probes,
+        profile, runtime() if runtime_facts is None else runtime_facts, D0, image, probes,
         {"container_ids_absent": True, "network_ids_absent": True,
          "staging_empty": True, "journals_empty": True}, 50)
 
@@ -188,6 +208,125 @@ class RuntimeCapabilityTests(unittest.TestCase):
         for index, changed in enumerate(cases):
             with self.subTest(index=index), self.assertRaises(authority.GenericQualificationError):
                 authority.validate_runtime(changed)
+
+    def test_admits_a_colima_shaped_endpoint_in_the_account_home_on_macos(self):
+        with as_account("/Users/me"):
+            for endpoint, context in (
+                    ("/Users/me/.colima/default/docker.sock", "colima"),
+                    ("/Users/me/.colima/work-2.v1/docker.sock", "colima-work-2.v1")):
+                with self.subTest(endpoint=endpoint):
+                    checked = authority.validate_runtime(
+                        colima_runtime(endpoint=endpoint, context=context))
+                    self.assertEqual((checked["endpoint"], checked["context"]),
+                                     ("unix://" + endpoint, context))
+            # The gate checks the endpoint's shape, not which engine serves it: another
+            # Docker-branded engine behind a Colima-shaped socket is admitted, and only the
+            # five qualification probes can prove what it does.
+            authority.validate_runtime(
+                colima_runtime(platform_name="Docker Engine", operating_system="OrbStack"))
+            # The gate is macOS-only: a Linux host is judged as before, whatever its socket.
+            linux = runtime()
+            linux["endpoint"], linux["context"] = "unix:///Users/me/.colima/x/docker.sock", "other"
+            authority.validate_runtime(linux)
+
+    def test_account_home_comes_from_the_user_database_never_home(self):
+        entry = mock.Mock(pw_dir="/Users/from-the-database")
+        with mock.patch("pwd.getpwuid", return_value=entry) as lookup, \
+                mock.patch.dict("os.environ", {"HOME": "/Users/someone-else"}):
+            self.assertEqual(authority._account_home(), Path("/Users/from-the-database"))
+        lookup.assert_called_once_with(os.getuid())
+
+    def test_refuses_every_other_macos_endpoint_shape(self):
+        cases = {
+            "context names another profile": colima_runtime(
+                endpoint="/Users/me/.colima/work/docker.sock", context="colima"),
+            "default profile under a non-Colima context name": colima_runtime(
+                context="colima-default"),
+            "case-variant context": colima_runtime(context="Colima"),
+            "case-variant profile in the context": colima_runtime(
+                endpoint="/Users/me/.colima/work/docker.sock", context="colima-WORK"),
+            "another account's Colima": colima_runtime(
+                endpoint="/Users/other/.colima/default/docker.sock"),
+            "case-variant home": colima_runtime(
+                endpoint="/users/me/.colima/default/docker.sock"),
+            "nested profile with a matching context": colima_runtime(
+                endpoint="/Users/me/.colima/a/work/docker.sock", context="colima-work"),
+            "pre-0.4 socket": colima_runtime(endpoint="/Users/me/.colima/docker.sock"),
+            "other socket name": colima_runtime(
+                endpoint="/Users/me/.colima/default/containerd.sock"),
+            "XDG config directory": colima_runtime(
+                endpoint="/Users/me/.config/colima/default/docker.sock"),
+            "plain Lima": colima_runtime(
+                endpoint="/Users/me/.lima/docker/sock/docker.sock", context="lima-docker"),
+            "OrbStack socket": colima_runtime(
+                endpoint="/Users/me/.orbstack/run/docker.sock", context="orbstack"),
+            "Desktop socket without Desktop identity": colima_runtime(
+                endpoint="/Users/me/.docker/run/docker.sock", context="desktop-linux"),
+            # The pre-existing identity check still runs first for a Colima-shaped socket.
+            "Colima socket, non-Docker identity": colima_runtime(
+                platform_name="Podman Engine", operating_system="Fedora CoreOS"),
+        }
+        for profile in ("_lima", "-x", ".hidden", "x.", "a..b", "x_"):
+            cases[f"profile {profile!r}"] = colima_runtime(
+                endpoint=f"/Users/me/.colima/{profile}/docker.sock", context=f"colima-{profile}")
+        with as_account("/Users/me"):
+            for name, value in cases.items():
+                with self.subTest(name), self.assertRaises(authority.GenericQualificationError):
+                    authority.validate_runtime(value)
+        with self.subTest("home of /"), as_account("/"), \
+                self.assertRaises(authority.GenericQualificationError):
+            authority.validate_runtime(colima_runtime(endpoint="/.colima/default/docker.sock"))
+        # No user-database entry for this uid: the real lookup runs and the gate refuses.
+        # $HOME points at a Colima-shaped home, so a fall-back to $HOME would admit: it must not.
+        with self.subTest("account home unavailable"), \
+                mock.patch("pwd.getpwuid", side_effect=KeyError("no such uid")), \
+                mock.patch.dict("os.environ", {"HOME": "/Users/me"}), \
+                self.assertRaisesRegex(authority.GenericQualificationError,
+                                       "^macOS support requires Docker Desktop or a Colima "
+                                       "profile socket in the account's home$"):
+            authority.validate_runtime(colima_runtime())
+        # The pre-existing endpoint rule refuses whitespace on every host, Desktop included.
+        with as_account("/Users/my name"), \
+                self.assertRaisesRegex(authority.GenericQualificationError, "local Unix socket"):
+            authority.validate_runtime(
+                colima_runtime(endpoint="/Users/my name/.colima/default/docker.sock"))
+
+    def test_a_colima_runtime_passes_record_resolve_and_discovery(self):
+        endpoint = "unix:///Users/me/.colima/default/docker.sock"
+        with as_account("/Users/me"):
+            record = qualification_record(runtime_facts=colima_runtime())
+            self.assertEqual(authority.validate_record(record), record)
+            resolver = authority.GenericAuthorityResolver(
+                FakeStore(record),
+                runtime_inspector=lambda seed, deadline: authority.GenericRuntimeInspection(
+                    copy.deepcopy(record["runtime"])),
+                implementation_inspector=lambda: {"implementation_digest": D0})
+            resolved = resolver.resolve(generic_spike.GenericQualifiedBackend(
+                "docker", "docker-isolated-v1", record["qualification_record_digest"],
+                record["execution_binding_digest"]), deadline=time.monotonic() + 10)
+            self.assertEqual(dict(resolved.environment)["DOCKER_HOST"], endpoint)
+            server = {"Version": "29.5.2", "Os": "linux", "Arch": "arm64",
+                      "PlatformName": "Docker Engine - Community"}
+            info = {"OSType": "linux", "Architecture": "aarch64",
+                    "OperatingSystem": "Ubuntu 24.04.3 LTS",
+                    "SecurityOptions": ["name=cgroupns", "name=seccomp,profile=builtin"],
+                    "MemoryLimit": True, "SwapLimit": True, "CpuCfsQuota": True,
+                    "PidsLimit": True, "NCPU": 4, "MemTotal": 6 * 1024**3,
+                    "CgroupVersion": "2", "CgroupDriver": "systemd"}
+            runner = QueueRunner([
+                process.CommandResult.fake(stdout="colima"),
+                process.CommandResult.fake(stdout=json.dumps(endpoint)),
+                process.CommandResult.fake(stdout='"29.5.2"'),
+                process.CommandResult.fake(stdout=json.dumps(server)),
+                process.CommandResult.fake(stdout=json.dumps(info)),
+            ])
+            observed = authority.inspect_current_runtime(
+                colima_runtime(), deadline=time.monotonic() + 10, runner=runner,
+                host_facts=("Darwin", "arm64")).runtime
+            self.assertEqual((observed["endpoint"], observed["context"]), (endpoint, "colima"))
+        # The same record read by another account fails closed.
+        with as_account("/Users/other"), self.assertRaises(authority.GenericQualificationError):
+            authority.validate_record(record)
 
     def test_swap_limit_failure_is_specific_and_docker_cli_symlink_resolves_canonically(self):
         changed = runtime()
