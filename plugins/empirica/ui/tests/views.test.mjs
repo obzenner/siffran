@@ -506,3 +506,11 @@ test("every spike profile the contract lists is worded by its own copy, on the r
     assert.ok(own.includes(copy["spike.profile"].replace("{profile}", label)), `request: ${id}`);
   }
 });
+
+test("a decision document's path with a quote stays one attribute: Copy copies the whole path", () => {
+  const s = Object.values(sheets).find((x) => (x.decisions ?? []).some((d) => d.document));
+  const detail = structuredClone(s), d = detail.decisions.find((x) => x.document);
+  d.document.path = '/home/a"b/hitl/doc.json';
+  const html = sheetHtml(ctx(s, { detail }));
+  assert.ok(html.includes('text="/home/a&quot;b/hitl/doc.json"'), "the path is escaped inside its attribute");
+});

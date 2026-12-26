@@ -171,7 +171,7 @@ function documentHtml(d, ctx, pointed_at) {
     <summary class="cursor-pointer break-all text-muted-foreground">${stateHtml("document", doc.status, "glyph")} <span>${t("decision.document")}</span></summary>
     <div class="flex min-w-0 flex-col gap-3xs pt-xs">${contents}
       <div class="pt-3xs text-muted-foreground">${t("decision.document.footer")}</div>
-      <div class="flex flex-wrap gap-s"><ev-copy text="${doc.digest}" label="decision.document.digest"></ev-copy><ev-copy text="${doc.path}" label="decision.document.path"></ev-copy></div>
+      <div class="flex flex-wrap gap-s"><ev-copy text="${esc(doc.digest)}" label="decision.document.digest"></ev-copy><ev-copy text="${esc(doc.path)}" label="decision.document.path"></ev-copy></div>
     </div>
   </details>`;
 }
