@@ -774,3 +774,16 @@ test("ev-universe on an island counts the island's needs it could not call out i
   const more4 = universe({ zoom: p.id }, { summary: s }).querySelector("[data-more-needs]");
   assert.equal(text(more4), plain("universe.more", { n: p.needs + 4 - called }), "the observer's count less those drawn");
 });
+
+test("ev-universe keeps +N more when a poll changes only the top bar's crumb", () => {
+  const p = summary.projects.find((x) => x.needs > 0), s = structuredClone(summary), k = s.projects.findIndex((x) => x.id === p.id);
+  s.projects[k] = { ...s.projects[k], needs: p.needs + 4 };
+  document.body.innerHTML = "";
+  const el = universe({ zoom: p.id }, { summary: s });
+  const before = text(el.querySelector("[data-more-needs]"));
+  const polled = { ...s, coverage: { ...s.coverage, runs: s.coverage.runs + 1 } };  // a run that needs nobody arrived
+  el.data = udata({ zoom: p.id }, { summary: polled }); flush();
+  const more = el.querySelector("[data-more-needs]");
+  assert.ok(more, "the link is still there");
+  assert.equal(text(more), before);
+});

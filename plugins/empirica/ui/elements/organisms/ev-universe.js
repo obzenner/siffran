@@ -405,8 +405,13 @@ class EvUniverse extends EvElement {
     if (level === "run") { const goal = d.sheet?.row?.goal ?? d.place.run; crumb.push(`<span class="min-w-0 truncate whitespace-nowrap text-muted-foreground" data-crumb="run">${esc(clip(goal, 48))}</span>`); path.push(goal); }
     const needs = s.facets.standing.needs_human ?? 0;
     const pill = needs ? `<a class="pointer-events-auto rounded-full bg-tone-human px-s py-2xs text-2xs font-medium text-background hover:underline" href="${esc(d.needsAll)}" data-needs-pill>${count("universe.pill", needs, { n: num(needs) })}</a>` : "";
-    morph(this.querySelector("[data-top]"), `<div class="flex min-w-0 flex-1"><nav class="pointer-events-auto flex min-w-0 items-center gap-xs overflow-hidden rounded-m border border-border bg-background px-xs py-3xs text-2xs whitespace-nowrap" aria-label="${t("universe.crumbs")}" title="${esc(path.join(" › "))}" data-crumbs>${crumb.join(`<span class="shrink-0 text-muted-foreground" aria-hidden="true">›</span>`)}</nav></div>
-      <div class="flex flex-1 justify-center" data-more-slot></div><div class="flex flex-1 justify-end">${pill}</div>`);
+    // three fixed hosts, drawn once: the crumb and the pill are morphed in their own, and the centre slot is #paintMore's
+    // alone (a morph of the whole bar emptied the slot, and #paintMore, seeing its own last html, never drew it again)
+    const top = this.querySelector("[data-top]");
+    if (!top.querySelector("[data-more-slot]"))
+      top.innerHTML = `<div class="flex min-w-0 flex-1" data-top-crumbs></div><div class="flex flex-1 justify-center" data-more-slot></div><div class="flex flex-1 justify-end" data-top-pill></div>`;
+    morph(top.querySelector("[data-top-crumbs]"), `<nav class="pointer-events-auto flex min-w-0 items-center gap-xs overflow-hidden rounded-m border border-border bg-background px-xs py-3xs text-2xs whitespace-nowrap" aria-label="${t("universe.crumbs")}" title="${esc(path.join(" › "))}" data-crumbs>${crumb.join(`<span class="shrink-0 text-muted-foreground" aria-hidden="true">›</span>`)}</nav>`);
+    morph(top.querySelector("[data-top-pill]"), pill);
   }
   /** The bottom bar: the period, then the trophy chips (each the observer's count, lighting its runs), and the key's toggle. */
   #paintBottom() {
