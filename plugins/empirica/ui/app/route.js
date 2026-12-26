@@ -64,7 +64,9 @@ export function href(place, base = new URLSearchParams(), defaults) {
 }
 
 /** `place` with some parts changed. A filter change leaves the open run; a list the person did not ask for is the work view. */
-export const move = (place, changes) => ({ ...place, ...changes, filters: { ...place.filters, ...(changes.filters ?? {}) } });
+/** `place` with `changes`. A decision belongs to its run: a move to another run (or none) drops it unless it names one. */
+export const move = (place, changes) => ({ ...place, ...("run" in changes && changes.run !== place.run && !("decision" in changes) ? { decision: null } : {}),
+  ...changes, filters: { ...place.filters, ...(changes.filters ?? {}) } });
 /** The work view, filtered by `filters` (the rest of `place` kept), nothing open. */
 export const work = (place, filters = {}) => ({ ...place, view: "work", q: "", run: null, claim: null, decision: null, filters });
 
