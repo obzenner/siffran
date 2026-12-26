@@ -143,9 +143,9 @@ let here = null;  // the row the keyboard is on
 
 /** The filters in force as chips, each a link that removes it. */
 function chips() {
-  if (place.q) return [{ label: t("work.search", { q: place.q }), href: placeHref({ ...place, q: "", run: null, claim: null, decision: null }) }];
-  return [...Object.entries(place.filters).map(([name, value]) => ({ label: t("work.filter", { name: t(`filter.${name}`), value: filterWord(name, value) }), href: placeHref({ ...place, filters: Object.fromEntries(Object.entries(place.filters).filter(([k]) => k !== name)), run: null, claim: null, decision: null }) })),
-    ...(place.since !== null ? [{ label: t("work.since", { when: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(place.since * 1000)) }), href: placeHref({ ...place, since: null, run: null, claim: null, decision: null }) }] : [])];
+  if (place.q) return [{ label: plain("work.search", { q: place.q }), href: placeHref({ ...place, q: "", run: null, claim: null, decision: null }) }];
+  return [...Object.entries(place.filters).map(([name, value]) => ({ label: plain("work.filter", { name: plain(`filter.${name}`), value: filterWord(name, value) }), href: placeHref({ ...place, filters: Object.fromEntries(Object.entries(place.filters).filter(([k]) => k !== name)), run: null, claim: null, decision: null }) })),
+    ...(place.since !== null ? [{ label: plain("work.since", { when: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(place.since * 1000)) }), href: placeHref({ ...place, since: null, run: null, claim: null, decision: null }) }] : [])];
 }
 /** A filter's value as the person reads it: the contract's word for it, or the value itself when the catalogue has none. */
 const filterWord = (name, value) => {

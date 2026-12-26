@@ -447,7 +447,7 @@ class EvUniverse extends EvElement {
     const shown = level === "store" ? callouts(s.needs, (n) => this.#index(s.marks, n.id) >= 0, 0, G.callouts, (n) => s.marks.project[this.#index(s.marks, n.id)]).shown : [];
     const zoom = i >= 0 ? s.projects[s.marks.project[i]].id : d.place.zoom;
     const items = mirror({ level: level === "run" ? "project" : level, summary: s, zoom, shown, cap: G.mirror_cap });
-    const islands = items.islands.map((p) => `<li><a href="${esc(d.href({ zoom: p.id, run: null, claim: null }))}" data-mirror-island="${esc(p.id)}">${count("universe.island", p.runs, { name: esc(p.label), n: num(p.runs) })}</a></li>`).join("");
+    const islands = items.islands.map((p) => `<li><a href="${esc(d.href({ zoom: p.id, run: null, claim: null }))}" data-mirror-island="${esc(p.id)}">${count("universe.island", p.runs, { name: p.label, n: num(p.runs) })}</a></li>`).join("");
     const runs = items.runs.map((r) => {
       const standing = r.standing ?? "needs_human", goal = d.goals.get(r.id);
       const words = joined(goal ? esc(clip(goal, 80)) : "", t(`${stateOf("standing", standing).copy}.label`), r.need ? t(`ask.${r.need.ask}`) : "", r.attempt > 1 ? t("row.attempt.short", { at: r.attempt }) : "");

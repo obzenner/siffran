@@ -181,3 +181,11 @@ test("a poll's late answer for the old period does not replace the new period's 
   assert.match(text($("inbox")), /7[,.\u202f\u00a0]?171/, "the strip counts the 7-day window");
   summaryFor = null;
 });
+
+test("a chip says its words once: a quote or an ampersand in a search is not shown as an entity", async () => {
+  history.replaceState(null, "", "/app/?data=demo&view=work&q=don%27t%20%26%20co");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await settle(); flush(); await settle();
+  const chip = $("work").querySelector("[data-chip]");
+  assert.ok(text(chip).startsWith(plain("work.search", { q: "don't & co" })), text(chip));
+});
