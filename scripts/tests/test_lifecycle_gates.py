@@ -54,7 +54,10 @@ class Gates(unittest.TestCase):
 
     def make(self, *args: str, **extra: str) -> subprocess.CompletedProcess:
         env = {"PATH": str(self.bin), "HOME": str(self.root / "home"), "LANG": "C", **extra}
-        return subprocess.run([MAKE, "--no-print-directory", "-C", str(ROOT), *args], capture_output=True, text=True,
+        # VENV names an absent directory: the checkout's real .venv would come first on the recipes' PATH and run the
+        # real tool instead of the fake.
+        venv = f"VENV={self.root / 'no-venv'}"
+        return subprocess.run([MAKE, "--no-print-directory", "-C", str(ROOT), venv, *args], capture_output=True, text=True,
                               env=env, timeout=LIMIT_SECONDS, check=False)
 
     def test_a_present_tool_runs_with_the_recipe_s_arguments_and_its_success_passes(self):

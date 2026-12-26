@@ -61,9 +61,15 @@ EMPIRICA_OBSERVER_TESTS := $(PLUGINS_DIR)/empirica/tests/test_observer.py
 EMPIRICA_OBSERVER_DISCOVERY_TESTS := $(PLUGINS_DIR)/empirica/tests/test_observer_discovery.py
 EMPIRICA_OBSERVER_SERVER_TESTS := $(PLUGINS_DIR)/empirica/tests/test_observer_server.py
 EMPIRICA_UI := $(PLUGINS_DIR)/empirica/ui
-# The pinned Python dev tools (requirements-dev.txt: Hypothesis, mutmut with whatthepatch, jsonschema), installed by `make dev-install`.
+# The dev environment uv owns: pyproject.toml (dependency group `dev`: Hypothesis, jsonschema, mutmut with whatthepatch,
+# ruff), uv.lock (exact hashed pins) and .python-version (a uv-managed interpreter), synced by `make dev-install`.
 VENV := $(CURDIR)/.venv
 DEV_PYTHON := $(VENV)/bin/python
+# Once `make dev-install` has made it, the dev environment comes first on every recipe's PATH, so `python3` (and a
+# child process that runs `python3`, such as a host bridge) is the locked interpreter, never whatever the system has.
+ifneq ($(wildcard $(DEV_PYTHON)),)
+export PATH := $(VENV)/bin:$(PATH)
+endif
 EMPIRICA_OBSERVE := $(PLUGINS_DIR)/empirica/adapters/observer/cli.py
 EMPIRICA_GIT_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/git/tests/test_git_artifact_repo.py
 EMPIRICA_GIT_IO_BOOTSTRAP_TESTS := $(PLUGINS_DIR)/empirica/adapters/git/tests/test_git_io_bootstrap.py
@@ -314,7 +320,7 @@ empirica-host-integration: empirica-activation-lifecycle-check empirica-governan
 test: check ## Alias for the complete fast contributor gate, including validator unit tests
 
 .PHONY: lint
-lint: ## Lint Python hooks, tests, and scripts (ruff; fails when ruff is missing unless EMPIRICA_ALLOW_SKIP=1)
+lint: ## Lint Python hooks, tests, and scripts (the locked ruff in .venv, rules from pyproject.toml; fails when ruff is missing unless EMPIRICA_ALLOW_SKIP=1)
 	@printf '$(BOLD)==> lint$(RESET)\n'
 	@if command -v ruff >/dev/null 2>&1; then \
 		ruff check $(PLUGINS_DIR) lib $(SCRIPTS); \
@@ -415,10 +421,9 @@ activation-check: ## Verify Empirica runtime isolation and thin Claude hook acti
 # The Python dev tools. `dev-install` is an install step: it runs with the real HOME (the user's uv may be a firewall shim
 # that reads its configuration there). The checks only require it (`dev-python`): they never install.
 .PHONY: dev-install dev-python
-dev-install: ## Install the pinned Python dev tools (requirements-dev.txt: Hypothesis, mutmut with whatthepatch, jsonschema) into the gitignored .venv with uv
-	@printf '$(BOLD)==> installing Python dev tools into .venv (uv)$(RESET)\n'
-	@uv venv --quiet --allow-existing --python "$$(command -v $(PYTHON))" $(VENV)
-	@uv pip sync --quiet --python $(DEV_PYTHON) --require-hashes requirements-dev.txt
+dev-install: ## Install the dev Python (.python-version, uv-managed) and the locked dev tools (pyproject.toml group dev, uv.lock: Hypothesis, jsonschema, mutmut with whatthepatch, ruff) into the gitignored .venv with uv
+	@printf '$(BOLD)==> syncing the dev environment into .venv (uv)$(RESET)\n'
+	@uv sync --quiet --locked
 	@touch $(VENV)/installed
 
 ui-deps:
@@ -426,8 +431,8 @@ ui-deps:
 		printf 'the pinned UI dev tools are missing: run make ui-install\n' >&2; exit 1; fi
 
 dev-python:
-	@if [ ! -f $(VENV)/installed ] || [ requirements-dev.txt -nt $(VENV)/installed ]; then \
-		printf 'the pinned Python dev tools are missing or older than requirements-dev.txt: run make dev-install\n' >&2; exit 1; fi
+	@if [ ! -f $(VENV)/installed ] || [ uv.lock -nt $(VENV)/installed ] || [ .python-version -nt $(VENV)/installed ]; then \
+		printf 'the dev environment is missing or older than uv.lock or .python-version: run make dev-install\n' >&2; exit 1; fi
 
 # devDependencies (typescript, @types/node, and pi-subagents as a unit-test fixture only — never a
 # runtime provisioned by this checkout) that turn the Pi adapter typecheck

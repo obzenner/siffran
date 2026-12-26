@@ -73,7 +73,7 @@ INSTALLS = ("node_modules", "dev-install", "ui-install")
 TIMED = ("ui-browser", "ui-smoke", "observer-smoke")
 #: An install skipped while its lockfile is unchanged: its lockfile, and where the digest it last passed with is kept
 #: (inside what it installs, so removing that removes the record). Repository-relative.
-LOCKS = {"dev-install": ("requirements-dev.txt", ".venv/.verify-lock.sha256"),
+LOCKS = {"dev-install": ("uv.lock", ".venv/.verify-lock.sha256"),
          "ui-install": ("plugins/empirica/ui/package-lock.json", "plugins/empirica/ui/node_modules/.verify-lock.sha256")}
 #: The real home's folders a registry step may not write.
 GUARDED = (".claude", ".pi")

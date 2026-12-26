@@ -164,7 +164,7 @@ class LockTests(Unscheduled):
     """dev-install and ui-install are skipped while their lockfile is the one they last passed with."""
 
     def test_the_locked_installs_are_dev_install_and_ui_install_their_record_inside_what_they_install(self):
-        self.assertEqual(verify.LOCKS, {"dev-install": ("requirements-dev.txt", ".venv/.verify-lock.sha256"),
+        self.assertEqual(verify.LOCKS, {"dev-install": ("uv.lock", ".venv/.verify-lock.sha256"),
                                         "ui-install": ("plugins/empirica/ui/package-lock.json", "plugins/empirica/ui/node_modules/.verify-lock.sha256")})
         for name, (lock, _) in verify.LOCKS.items():
             self.assertTrue((ROOT / lock).is_file(), lock)
