@@ -200,11 +200,13 @@ def validate_runtime(value: object) -> dict[str, Any]:
         raise GenericQualificationError("Docker native Linux platform is unavailable")
     identity = (runtime["platform_name"] + " " + runtime["operating_system"]).lower()
     if "docker" not in identity:
-        raise GenericQualificationError("server is not a genuine Docker Engine or Desktop")
-    if (runtime["host_os"] == "Darwin" and "docker desktop" not in identity
+        raise GenericQualificationError("server is not a genuine Docker Engine")
+    # macOS admits Colima only (ADR-0071 amendment, 8.0.0): Docker Desktop is not supported,
+    # so its identity string admits nothing and only the Colima endpoint shape is checked.
+    if (runtime["host_os"] == "Darwin"
             and not _colima_profile_socket(runtime["endpoint"], runtime["context"])):
         raise GenericQualificationError(
-            "macOS support requires Docker Desktop or a Colima profile socket in the account's home")
+            "macOS support requires a Colima profile socket in the account's home")
     if runtime["discovery_reads"] != 5:
         raise GenericQualificationError("Docker passive discovery read count differs")
     return json.loads(json.dumps(runtime))

@@ -72,7 +72,7 @@
     "private_exclusions": ["environment-values", "raw-stream-content", "host-paths", "credentials", "docker-endpoint", "cidfile", "journal", "container-id", "network-id"],
     "provenance": "request-result-and-producer-identities"
   },
-  "unsupported": ["runtime-schema-v1", "multi-container-topology", "host-network", "published-ports", "privileged", "host-mounts", "devices-and-gpus", "image-declared-volumes", "cross-architecture-or-emulation", "selinux-enforcing-hosts", "podman", "kubernetes", "docker-in-docker", "image-pull-build-load-login", "registry-credentials", "remote-docker-endpoint", "windows-containers", "wsl2-and-native-windows-hosts", "automatic-qualification-or-installation"],
+  "unsupported": ["docker-desktop", "runtime-schema-v1", "multi-container-topology", "host-network", "published-ports", "privileged", "host-mounts", "devices-and-gpus", "image-declared-volumes", "cross-architecture-or-emulation", "selinux-enforcing-hosts", "podman", "kubernetes", "docker-in-docker", "image-pull-build-load-login", "registry-credentials", "remote-docker-endpoint", "windows-containers", "wsl2-and-native-windows-hosts", "automatic-qualification-or-installation"],
   "adapter_mapping": [
     {
       "id": "default-namespaces",
@@ -148,13 +148,10 @@
     }
   ],
   "release_matrix": [
-    {"tier": 1, "host": "docker-desktop-macos", "architecture": "arm64", "store": "containerd", "status": "live-qualification-required"},
-    {"tier": 1, "host": "docker-desktop-macos", "architecture": "arm64", "store": "classic", "status": "live-qualification-required"},
+    {"tier": 1, "host": "colima-macos", "architecture": "arm64", "store": "either", "status": "live-qualification-required"},
     {"tier": 1, "host": "linux-rootful", "architecture": "amd64", "store": "either", "status": "live-qualification-required"},
     {"tier": 1, "host": "linux-rootless", "architecture": "amd64", "store": "either", "status": "live-qualification-required"},
-    {"tier": 2, "host": "docker-desktop-macos", "architecture": "amd64", "store": "either", "status": "live-qualification-required"},
     {"tier": 2, "host": "linux-rootful", "architecture": "arm64", "store": "either", "status": "live-qualification-required"},
-    {"tier": 2, "host": "colima-macos", "architecture": "arm64", "store": "either", "status": "live-qualification-required"},
     {"tier": 2, "host": "colima-macos", "architecture": "amd64", "store": "either", "status": "live-qualification-required"}
   ]
 }

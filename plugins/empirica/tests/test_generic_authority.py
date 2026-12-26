@@ -40,17 +40,21 @@ def runtime(*, host_os="Linux", server_arch="x86_64", host_arch="amd64",
     }
 
 
-def desktop_runtime():
-    return runtime(host_os="Darwin", server_arch="aarch64", host_arch="arm64",
+def docker_desktop_runtime():
+    """Docker Desktop's real identity: unsupported since 8.0.0, so only refusals use it."""
+    value = runtime(host_os="Darwin", server_arch="aarch64", host_arch="arm64",
                    platform_name="Docker Desktop 4.38.0 (181591)",
                    operating_system="Docker Desktop",
                    seccomp="name=seccomp,profile=builtin")
+    value["endpoint"] = "unix:///Users/me/.docker/run/docker.sock"
+    value["context"] = "desktop-linux"
+    return value
 
 
 def colima_runtime(*, endpoint="/Users/me/.colima/default/docker.sock", context="colima",
                    platform_name="Docker Engine - Community",
-                   operating_system="Ubuntu 24.04.3 LTS"):
-    # The identity strings are placeholders until a live Colima capture pins them in the fixture.
+                   operating_system="Ubuntu 24.04.4 LTS"):
+    # The identity strings are the live Colima 0.10.3 capture pinned in the fixture.
     value = runtime(host_os="Darwin", server_arch="aarch64", host_arch="arm64",
                     platform_name=platform_name, operating_system=operating_system,
                     seccomp="name=seccomp,profile=builtin")
@@ -111,11 +115,11 @@ class DockerCli:
         self.calls.append((tuple(argv), kwargs))
         args, fake = tuple(argv[1:]), process.CommandResult.fake
         if args == ("context", "show"):
-            return fake(stdout="desktop-linux\n")
+            return fake(stdout=self.info["json_form"]["ClientInfo"]["Context"] + "\n")
         if args[:2] == ("context", "inspect"):
-            return fake(stdout='"unix:///Users/me/.docker/run/docker.sock"\n')
+            return fake(stdout='"unix:///Users/me/.colima/default/docker.sock"\n')
         if args == ("version", "--format", "{{json .Client.Version}}"):
-            return fake(stdout='"29.7.2"\n')
+            return fake(stdout=json.dumps(self.info["json_form"]["ClientInfo"]["Version"]) + "\n")
         if args[:2] == ("version", "--format") and ".Server.Platform.Name" in args[2]:
             return fake(stdout=json.dumps(self.info["version_server_projection"]) + "\n")
         if args == ("info", "--format", "{{json .}}"):
@@ -151,18 +155,24 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(fixture["schema"],
                          "siffran.empirica.test-fixture.docker-generic-linux/2")
         for cell in fixture["capabilities"]:
-            value = runtime(
-                host_os=cell["host_os"], server_arch=cell["server_architecture"],
-                host_arch=cell["host_architecture"],
-                platform_name=cell["platform_name"],
-                operating_system=cell["operating_system"],
-                seccomp=next(item for item in cell["security_options"]
-                             if item.startswith("name=seccomp")))
-            value["security_options"] = cell["security_options"]
+            if cell["host_os"] == "Darwin":
+                value = colima_runtime()
+            else:
+                value = runtime(
+                    host_os=cell["host_os"], server_arch=cell["server_architecture"],
+                    host_arch=cell["host_architecture"],
+                    seccomp=next(item for item in cell["security_options"]
+                                 if item.startswith("name=seccomp")))
+            # A macOS cell is only admissible behind a Colima socket in the account's home.
+            value.update(platform_name=cell["platform_name"],
+                         operating_system=cell["operating_system"],
+                         server_raw_architecture=cell["server_architecture"],
+                         host_raw_architecture=cell["host_architecture"],
+                         security_options=cell["security_options"])
             for key in ("memory_limit", "swap_limit", "cpu_cfs_quota", "pids_limit",
                         "ncpu", "mem_total"):
                 value[key] = cell[key]
-            with self.subTest(cell=cell["name"]):
+            with self.subTest(cell=cell["name"]), as_account("/Users/me"):
                 authority.validate_runtime(value)
         for cell in fixture["image_optional_forms"]:
             image_id, raw_os, raw_arch, volumes = authority.generic_admission.decode_image_document(cell)
@@ -176,15 +186,16 @@ class FixtureTests(unittest.TestCase):
 
 
 class RuntimeCapabilityTests(unittest.TestCase):
-    def test_supports_linux_rootful_rootless_and_desktop_aliases(self):
+    def test_supports_linux_rootful_rootless_and_colima_aliases(self):
         native = authority.validate_runtime(runtime())
         self.assertEqual(native["server_architecture"], "amd64")
         rootless = runtime()
         rootless["security_options"].append("name=rootless")
         self.assertIn("name=rootless", authority.validate_runtime(rootless)["security_options"])
-        desktop = authority.validate_runtime(desktop_runtime())
-        self.assertEqual(desktop["server_architecture"], "arm64")
-        self.assertEqual(desktop["host_architecture"], "arm64")
+        with as_account("/Users/me"):
+            colima = authority.validate_runtime(colima_runtime())
+        self.assertEqual(colima["server_architecture"], "arm64")
+        self.assertEqual(colima["host_architecture"], "arm64")
 
     def test_rejects_remote_nondocker_or_missing_capability_but_not_host_python_arch(self):
         cases = []
@@ -201,7 +212,7 @@ class RuntimeCapabilityTests(unittest.TestCase):
         changed = runtime()
         changed["security_options"] = ["name=cgroupns"]
         cases.append(changed)
-        changed = desktop_runtime()
+        changed = docker_desktop_runtime()
         changed["operating_system"] = "LinuxKit"
         changed["platform_name"] = "Docker Engine"
         cases.append(changed)
@@ -262,6 +273,11 @@ class RuntimeCapabilityTests(unittest.TestCase):
                 endpoint="/Users/me/.orbstack/run/docker.sock", context="orbstack"),
             "Desktop socket without Desktop identity": colima_runtime(
                 endpoint="/Users/me/.docker/run/docker.sock", context="desktop-linux"),
+            # Docker Desktop is unsupported since 8.0.0: its genuine identity admits nothing.
+            "Docker Desktop": docker_desktop_runtime(),
+            "Docker Desktop's default socket": dict(
+                docker_desktop_runtime(), endpoint="unix:///var/run/docker.sock",
+                context="default"),
             # The pre-existing identity check still runs first for a Colima-shaped socket.
             "Colima socket, non-Docker identity": colima_runtime(
                 platform_name="Podman Engine", operating_system="Fedora CoreOS"),
@@ -282,10 +298,10 @@ class RuntimeCapabilityTests(unittest.TestCase):
                 mock.patch("pwd.getpwuid", side_effect=KeyError("no such uid")), \
                 mock.patch.dict("os.environ", {"HOME": "/Users/me"}), \
                 self.assertRaisesRegex(authority.GenericQualificationError,
-                                       "^macOS support requires Docker Desktop or a Colima "
+                                       "^macOS support requires a Colima "
                                        "profile socket in the account's home$"):
             authority.validate_runtime(colima_runtime())
-        # The pre-existing endpoint rule refuses whitespace on every host, Desktop included.
+        # The pre-existing endpoint rule refuses whitespace on every host.
         with as_account("/Users/my name"), \
                 self.assertRaisesRegex(authority.GenericQualificationError, "local Unix socket"):
             authority.validate_runtime(
@@ -351,25 +367,26 @@ class RuntimeCapabilityTests(unittest.TestCase):
 
     def test_five_bounded_passive_reads_project_only_required_facts(self):
         server = {"Version": "27", "Os": "linux", "Arch": "aarch64",
-                  "PlatformName": "Docker Desktop"}
+                  "PlatformName": "Docker Engine - Community"}
         info = {"OSType": "linux", "Architecture": "arm64",
-                "OperatingSystem": "Docker Desktop",
+                "OperatingSystem": "Ubuntu 24.04.4 LTS",
                 "SecurityOptions": ["name=cgroupns", "name=seccomp,profile=builtin"],
                 "MemoryLimit": True, "SwapLimit": True,
                 "CpuCfsQuota": True, "PidsLimit": True,
                 "NCPU": 10, "MemTotal": 123, "CgroupVersion": "2",
                 "CgroupDriver": "cgroupfs"}
         runner = QueueRunner([
-            process.CommandResult.fake(stdout="desktop-linux"),
-            process.CommandResult.fake(stdout='"unix:///Users/me/.docker/run/docker.sock"'),
+            process.CommandResult.fake(stdout="colima"),
+            process.CommandResult.fake(stdout='"unix:///Users/me/.colima/default/docker.sock"'),
             process.CommandResult.fake(stdout='"27"'),
             process.CommandResult.fake(stdout=json.dumps(server)),
             process.CommandResult.fake(stdout=json.dumps(info)),
         ])
-        seed = desktop_runtime()
-        observed = authority.inspect_current_runtime(
-            seed, deadline=time.monotonic() + 10, runner=runner,
-            host_facts=("Darwin", "arm64"))
+        seed = colima_runtime()
+        with as_account("/Users/me"):
+            observed = authority.inspect_current_runtime(
+                seed, deadline=time.monotonic() + 10, runner=runner,
+                host_facts=("Darwin", "arm64"))
         self.assertEqual(observed.runtime["server_architecture"], "arm64")
         self.assertEqual(observed.runtime["ncpu"], 10)
         self.assertEqual(len(runner.calls), 5)
@@ -383,22 +400,24 @@ class RuntimeCapabilityTests(unittest.TestCase):
 
     def test_docker_29_info_json_is_read_struct_safely_and_projected(self):
         cli = DockerCli()
-        observed = authority.inspect_current_runtime(
-            desktop_runtime(), deadline=time.monotonic() + 10, runner=cli,
-            host_facts=("Darwin", "arm64")).runtime
+        with as_account("/Users/me"):
+            observed = authority.inspect_current_runtime(
+                colima_runtime(), deadline=time.monotonic() + 10, runner=cli,
+                host_facts=("Darwin", "arm64")).runtime
         self.assertEqual(len(cli.calls), 5)
         self.assertEqual(cli.calls[-1][0][1:], ("info", "--format", "{{json .}}"))
         self.assertEqual(
             {key: observed[key] for key in (
                 "server_version", "server_architecture", "platform_name", "operating_system",
                 "security_options", "memory_limit", "swap_limit", "ncpu")},
-            {"server_version": "29.7.2", "server_architecture": "arm64",
-             "platform_name": "Docker Desktop 4.90.0 (238679)",
-             "operating_system": "Docker Desktop",
-             "security_options": ["name=cgroupns", "name=seccomp,profile=builtin"],
-             "memory_limit": True, "swap_limit": True, "ncpu": 8})
+            {"server_version": "29.5.2", "server_architecture": "arm64",
+             "platform_name": "Docker Engine - Community",
+             "operating_system": "Ubuntu 24.04.4 LTS",
+             "security_options": ["name=apparmor", "name=cgroupns",
+                                  "name=seccomp,profile=builtin"],
+             "memory_limit": True, "swap_limit": True, "ncpu": 4})
         # Only the named JSON keys are projected; the rest of the document is not retained.
-        self.assertNotIn("docker-desktop", json.dumps(observed))
+        self.assertNotIn("pinned-sample", json.dumps(observed))
         self.assertNotIn("ClientInfo", json.dumps(observed))
 
     def test_map_style_info_template_fails_as_docker_cli_does(self):
@@ -413,9 +432,10 @@ class RuntimeCapabilityTests(unittest.TestCase):
                     argv = (*argv[:3], '{"OSType":{{json (index . "OSType")}}}')
                 return super().run(argv, **kwargs)
 
-        with self.assertRaisesRegex(authority.GenericQualificationError, "Docker info read failed"):
+        with self.assertRaisesRegex(authority.GenericQualificationError,
+                                    "Docker info read failed"), as_account("/Users/me"):
             authority.inspect_current_runtime(
-                desktop_runtime(), deadline=time.monotonic() + 10, runner=StructUnsafe(),
+                colima_runtime(), deadline=time.monotonic() + 10, runner=StructUnsafe(),
                 host_facts=("Darwin", "arm64"))
 
     def test_record_binds_semantic_authority_and_implementation(self):
