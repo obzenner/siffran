@@ -46,3 +46,11 @@ test("keeping one run forgets the others, and an answer that arrives late for a 
   h.sheets.want("a"); h.sheets.keep("b"); await settle();
   assert.equal(h.sheets.state("a").status, "idle");
 });
+test("a missing run is not asked again when the page wants it again (a claim opened, words toggled); Retry still asks", async () => {
+  const h = harness({ answers: [{ status: "missing" }] });
+  h.sheets.want("a"); await settle();
+  h.sheets.want("a"); h.sheets.want("a"); await settle();
+  assert.deepEqual([h.asked.length, h.sheets.state("a").status], [1, "failed"]);
+  h.sheets.retry("a"); await settle();
+  assert.equal(h.asked.length, 2);
+});
