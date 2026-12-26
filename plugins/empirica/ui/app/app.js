@@ -81,7 +81,9 @@ const windowQuery = () => (place.view === "work" ? query(place) : {});
 const asked = () => windowOf(place, now());
 
 async function loadSummary() {
-  const r = await client.summary(asked());
+  const since = asked();
+  const r = await client.summary(since);
+  if (since !== asked()) return false;  // the answer for a window the place has left since it was asked
   status = r.status === "changed" || r.status === "same" ? null : r.status;
   if (r.status === "changed" || r.status === "same") {
     const changed = r.status === "changed" || summary === null || summary.token !== r.summary.token;

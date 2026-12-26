@@ -24,6 +24,8 @@ history.replaceState(null, "", "/app/?data=demo");
 const asked = [];
 let summaryTag = '"s1"';  // a test changes it to make the next poll see a changed store
 let holdRuns = null;      // a test sets a promise to hold /api/runs replies until it resolves
+let holdSummary = null;   // a test sets an array: each /api/summary reply then waits for the resolver it pushes
+let summaryFor = null;    // a test sets (query) => summary | null to answer one window with a summary of its own
 const reply = (status, body = null, etag = null) => ({ status, ok: status >= 200 && status < 300, headers: { get: (h) => (h === "ETag" ? etag : null) }, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) });
 const pageOf = (list, q) => { const limit = Number(q.get("limit") ?? catalogue.page); return { contract: summary.contract, token: summary.token, rows: list.slice(0, limit).map(line), total: list.length, next: null, pending: 0, query: {}, unsearched: 0 }; };
 globalThis.fetch = async (url, init = {}) => {
@@ -31,7 +33,9 @@ globalThis.fetch = async (url, init = {}) => {
   asked.push({ path: u.pathname, q: Object.fromEntries(q), etag: init.headers?.["If-None-Match"] ?? null });
   switch (u.pathname) {
     case "/api/about": return reply(200, { sources: { store: "generated", demo: "fixtures" } });
-    case "/api/summary": return init.headers?.["If-None-Match"] === summaryTag ? reply(304) : reply(200, summaryTag === '"s1"' ? summary : { ...summary, token: `${summary.token}-${summaryTag}` }, summaryTag);
+    case "/api/summary": if (holdSummary) await new Promise((r) => holdSummary.push(r));
+      if (summaryFor?.(q)) return reply(200, summaryFor(q), `"w${q.get("since")}"`);
+      return init.headers?.["If-None-Match"] === summaryTag ? reply(304) : reply(200, summaryTag === '"s1"' ? summary : { ...summary, token: `${summary.token}-${summaryTag}` }, summaryTag);
     case "/api/runs": if (holdRuns) await holdRuns; return reply(200, pageOf(rows.filter((r) => (!q.get("standing") || r.standing === q.get("standing")) && (!q.get("project") || r.project === q.get("project"))), q));
     case "/api/search": return reply(200, pageOf(rows.filter((r) => (r.goal ?? "").toLowerCase().includes(q.get("q").toLowerCase())), q));
     case "/api/run": { const s = Object.values(sheets).find((x) => x.row.id === q.get("key")); return s ? reply(200, s, `"${s.version}"`) : reply(404); }
@@ -158,4 +162,22 @@ test("a changed store keeps the work list's rows on screen while it reads them a
   holdRuns = null; release(); await settle(); flush(); await settle();
   assert.equal($("work").querySelectorAll("[data-row]").length, held);
   summaryTag = '"s1"';
+});
+
+test("a poll's late answer for the old period does not replace the new period's summary", async () => {
+  history.replaceState(null, "", "/app/?data=demo&view=inbox");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await settle(); flush(); await settle();
+  const week = { ...summary, token: `${summary.token}-week`, aggregates: { ...summary.aggregates, total: 7171 } };
+  summaryFor = (q) => (q.get("since") && Number(q.get("since")) > NOW / 1000 - 8 * 86400 ? week : null);
+  holdSummary = [];
+  vi.advanceTimersByTime(catalogue.poll_ms); await settle();             // the 30-day poll is asked and waits
+  history.replaceState(null, "", "/app/?data=demo&view=inbox&period=7");
+  window.dispatchEvent(new PopStateEvent("popstate")); await settle();   // the 7-day summary is asked and waits
+  const [poll, moved] = holdSummary;
+  holdSummary = null;
+  moved(); await settle(); flush(); await settle();                      // the new period answers first
+  poll(); await settle(); flush(); await settle();                       // then the old poll
+  assert.match(text($("inbox")), /7[,.\u202f\u00a0]?171/, "the strip counts the 7-day window");
+  summaryFor = null;
 });
