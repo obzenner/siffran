@@ -5,7 +5,7 @@
 // `poll_ms` (not while the tab is hidden, and later after a failed answer); when it changed, what is on screen is read again
 // where it stands. A run's sheet is asked for when it is opened, and its request state lives in app/sheets.js.
 import "../elements/index.js";
-import { clip, clock, esc, has, morph, plain, stateOf, t } from "../elements/core/element.js";
+import { clip, clock, esc, has, joined, morph, plain, stateOf, t } from "../elements/core/element.js";
 import enums from "../enums.json" with { type: "json" };
 import { Keys } from "./keys.js";
 import { Walk } from "./list.js";
@@ -177,7 +177,7 @@ function paintMain() {
   $("rail").data = summary ? { summary, place, go } : null;
   const c = summary?.coverage;
   const unread = c ? c.unreadable + c.partial : 0;
-  $("status").textContent = [status ? t(`app.status.${status}`) : "", unread ? t("coverage.unread", { total: unread }) : "", client.checked === null ? "" : t("app.checked", { at: clock(client.checked) })].filter(Boolean).join(" · ");
+  $("status").textContent = joined(status ? t(`app.status.${status}`) : "", unread ? t("coverage.unread", { total: unread }) : "", client.checked === null ? "" : t("app.checked", { at: clock(client.checked) }));
 }
 
 let paintedSheet = "";

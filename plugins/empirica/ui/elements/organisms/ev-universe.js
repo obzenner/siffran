@@ -344,7 +344,7 @@ class EvUniverse extends EvElement {
     const said = plain(`${st.copy}.label`), ww = said.length * G.claim_char_px + G.claim_pad_px;
     const word = { x: -ww / 2, y: G.run_px + G.claim_gap_px, w: ww, h: G.word_px };
     const row = d.sheet?.row, claims = (row?.claims ?? []).slice(0, G.claims_cap);
-    const text = new Map(claims.map((cl) => [cl.id, `${cl.id} · ${clip(cl.text, G.claim_chars)}`]));
+    const text = new Map(claims.map((cl) => [cl.id, joined(cl.id, clip(cl.text, G.claim_chars))]));
     const widths = new Map([...text].map(([id, x]) => [id, x.length * G.claim_char_px + G.claim_pad_px]));
     const inside = { x: view.inset.left - c.sx, y: view.inset.top - c.sy, w: view.w - view.inset.left - view.inset.right, h: view.h - view.inset.top - view.inset.bottom };
     const graph = claimGraph(row?.root, claims, row?.edges, widths, GRAPH, [word], inside);
@@ -410,7 +410,7 @@ class EvUniverse extends EvElement {
     const top = this.querySelector("[data-top]");
     if (!top.querySelector("[data-more-slot]"))
       top.innerHTML = `<div class="flex min-w-0 flex-1" data-top-crumbs></div><div class="flex flex-1 justify-center" data-more-slot></div><div class="flex flex-1 justify-end" data-top-pill></div>`;
-    morph(top.querySelector("[data-top-crumbs]"), `<nav class="pointer-events-auto flex min-w-0 items-center gap-xs overflow-hidden rounded-m border border-border bg-background px-xs py-3xs text-2xs whitespace-nowrap" aria-label="${t("universe.crumbs")}" title="${esc(path.join(" › "))}" data-crumbs>${crumb.join(`<span class="shrink-0 text-muted-foreground" aria-hidden="true">›</span>`)}</nav>`);
+    morph(top.querySelector("[data-top-crumbs]"), `<nav class="pointer-events-auto flex min-w-0 items-center gap-xs overflow-hidden rounded-m border border-border bg-background px-xs py-3xs text-2xs whitespace-nowrap" aria-label="${t("universe.crumbs")}" title="${esc(path.join(` ${plain("crumbs.sep")} `))}" data-crumbs>${crumb.join(`<span class="shrink-0 text-muted-foreground" aria-hidden="true">${t("crumbs.sep")}</span>`)}</nav>`);
     morph(top.querySelector("[data-top-pill]"), pill);
   }
   /** The bottom bar: the period, then the trophy chips (each the observer's count, lighting its runs), and the key's toggle. */

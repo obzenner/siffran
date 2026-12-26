@@ -463,6 +463,7 @@
   "universe.label": "The store as a map: arrows move, Enter opens, minus steps out",
   "universe.mirror": "The map's items",
   "universe.crumbs": "Where on the map",
+  "crumbs.sep": "›",
   "universe.key": "What each shape means",
   "universe.all": "All {n} runs",
   "universe.all.one": "All {n} run",

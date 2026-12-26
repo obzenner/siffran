@@ -93,7 +93,7 @@ function auditsHtml({ row, detail, now }) {
 
 /** What a decision is attached to, in words: the claim (a link to it in this sheet), the source, or the plan. */
 function decidedHtml(d, { row, href }) {
-  if (d.claim) return `<span class="text-xs" data-decision-claim="${esc(d.claim)}">${claimLink(row, d.claim, href) || esc(d.claim)}${d.source ? " · " : ""}${d.source ? `<ev-copy text="${esc(d.source)}" quiet=""></ev-copy>` : ""}</span>`;
+  if (d.claim) return `<span class="text-xs" data-decision-claim="${esc(d.claim)}">${joined(claimLink(row, d.claim, href) || esc(d.claim), d.source ? `<ev-copy text="${esc(d.source)}" quiet=""></ev-copy>` : "")}</span>`;
   if (d.source) return `<ev-copy text="${esc(d.source)}" quiet=""></ev-copy>`;
   return d.plan === null ? "" : `<span class="text-xs text-muted-foreground">${t("decision.plan", { plan: d.plan })}</span>`;
 }
@@ -152,7 +152,7 @@ function documentBodyHtml(body) {
     + `<ev-copy text="${esc(r.source_ref)}" quiet=""></ev-copy>`
     + (r.citation ? `<blockquote class="border-l-2 border-border pl-s"><ev-more text="${r.citation}"></ev-more></blockquote>` : "")
     + `<span class="text-xs text-muted-foreground">${t("document.record.verified_as", { class: r.verification_class })}</span></span>`))));
-  return `<div class="flex flex-col gap-s">${common ? `<dl class="flex flex-col gap-3-xs">${common}</dl>` : ""}${parts.join("") ? `<dl class="flex flex-col gap-3xs">${parts.join("")}</dl>` : ""}</div>`;
+  return `<div class="flex flex-col gap-s">${common ? `<dl class="flex flex-col gap-3xs">${common}</dl>` : ""}${parts.join("") ? `<dl class="flex flex-col gap-3xs">${parts.join("")}</dl>` : ""}</div>`;
 }
 
 /** The decision's immutable document, as the run's own store reads it now (PR 15, operator finding F2): the honest

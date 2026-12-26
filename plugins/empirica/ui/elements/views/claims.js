@@ -167,7 +167,7 @@ function claimDecisionsHtml(decisions, id, now) {
 function claimHtml(n, parent, ctx, byId) {
   const { detail, claim, href } = ctx;
   const c = byId.get(n.id);
-  if (n.again) return `<li class="py-3xs pl-xs text-xs text-muted-foreground" data-again="${esc(n.id)}">${link(href({ claim: n.id }), clip(c.text, 80))} · ${t("support.again")}</li>`;
+  if (n.again) return `<li class="py-3xs pl-xs text-xs text-muted-foreground" data-again="${esc(n.id)}">${joined(link(href({ claim: n.id }), clip(c.text, 80)), t("support.again"))}</li>`;
   const own = detail?.claims.find((x) => x.id === c.id);
   const open = c.id === claim;
   const kids = n.children.length ? `<ul class="ml-s border-l border-border pl-xs">${n.children.map((k) => claimHtml(k, c.id, ctx, byId)).join("")}</ul>` : "";
