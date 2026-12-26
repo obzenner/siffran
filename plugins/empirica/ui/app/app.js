@@ -295,7 +295,7 @@ async function tick() {
     const changed = await loadSummary();
     paintMain();
     if (changed) {
-      if (place.view === "inbox") loadGroups(); else if (place.view === "work" && walk) { walk.dispose(); walkKey = ""; ensureWalk(); }
+      if (place.view === "inbox") loadGroups(); else if (place.view === "work" && walk) ensureWalk(true);  // read again as far as it had got (list.js)
       else if (place.view === "universe") { goals = { project: null, map: goals.map }; loadGoals(); }
       if (place.run) sheets.refresh(place.run);
     }
