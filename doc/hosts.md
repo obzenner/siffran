@@ -8,6 +8,11 @@ Operator-side governance facts (the review document, decision timeout, reviewer 
 
 Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a Pi outside it, or one whose version cannot be read, is refused with `host.version_unsupported` and nothing starts); Claude Code's range (`>=2.1.278,<2.2.0`) is the documented supported range and is not checked (hook payloads carry no version), so Claude is admitted by observed capability; the pi-subagents range is enforced at runtime.
 
+Author identity on Claude: from Claude Code 2.1.345 each hook names the model serving the session, and Empirica records
+that as the producer of the evidence. Older releases in the range send no model, so Empirica reads the newest assistant
+message in the session transcript. Claude Code writes that file late, so there the first tool call after `/model` can still
+be recorded under the model switched away from.
+
 Python: every host starts the runtime with the `python3` on its `PATH`, which must be 3.9 or newer (macOS's own
 `/usr/bin/python3` is). The runtime imports only the standard library, so nothing is installed for it
 ([ADR-0074](adr/0074-run-the-empirica-runtime-on-a-stock-python3-3-9-with-the-standard-library-only.md)); an older
