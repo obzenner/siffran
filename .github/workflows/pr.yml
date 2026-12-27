@@ -128,10 +128,16 @@ jobs:
       - name: make check-ui
         run: make check-ui
 
+  docker:
+    name: Docker qualification
+    needs: code_paths
+    if: needs.code_paths.outputs.docker == 'true'
+    uses: ./.github/workflows/docker-qualification.yml
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [code_paths, python, pi, ui]
+    needs: [code_paths, python, pi, ui, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -143,6 +149,8 @@ jobs:
           PI_SELECTED: ${{ needs.code_paths.outputs.pi }}
           UI: ${{ needs.ui.result }}
           UI_SELECTED: ${{ needs.code_paths.outputs.ui }}
+          DOCKER: ${{ needs.docker.result }}
+          DOCKER_SELECTED: ${{ needs.code_paths.outputs.docker }}
         run: |
           set -euo pipefail
           status=0
@@ -155,4 +163,6 @@ jobs:
           expect python "$PYTHON" true
           expect pi "$PI" "$PI_SELECTED"
           expect ui "$UI" "$UI_SELECTED"
+          # the rootful jobs; the rootless one is continue-on-error inside the called workflow
+          expect docker "$DOCKER" "$DOCKER_SELECTED"
           exit "$status"

@@ -1,0 +1,100 @@
+name: Docker qualification
+
+# Live Linux evidence for the Docker spike support contract's release matrix
+# (contracts/empirica-docker-spike/v1/support-contract.json): rootful Docker on amd64 (tier 1) and
+# arm64 (tier 2), and rootless Docker on amd64 (tier 1). Each job runs `make generic-docker-evidence`:
+# the five-probe qualification of both profiles, the explicit install into a scratch sandbox home,
+# and the preflight resolving each installed record, all in a new private directory that is
+# uploaded as the job's artifact. Nothing here weakens or skips a probe: a refusal is the result.
+#
+# Nightly, by hand, and from the PR workflow when a change touches the sandbox (make ci-paths: docker).
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  rootful:
+    name: rootful Docker (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Record the Docker host
+        run: .github/scripts/docker-host-facts.sh "$RUNNER_TEMP/host.txt"
+
+      - name: docker pull alpine:3
+        run: docker pull alpine:3
+
+      - name: make generic-docker-evidence
+        run: make generic-docker-evidence DIR="$RUNNER_TEMP/qualification" DOCKER="$(command -v docker)"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-qualification-rootful-${{ matrix.runner }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/host.txt
+            ${{ runner.temp }}/qualification/
+            !${{ runner.temp }}/qualification/work-*/
+
+  rootless:
+    # Stretch: rootless Docker needs cgroup v2 controller delegation for the memory, swap, CPU and PID
+    # limits qualification requires. Without it the qualification must refuse
+    # (resource-limits-unavailable), and that refusal is the evidence, so this job never fails the run.
+    name: rootless Docker (ubuntu-24.04, delegation ${{ matrix.delegation }})
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # systemd: whatever user@.service delegates on the runner; all: the drop-in Docker's rootless
+        # guide documents (Delegate=cpu cpuset io memory pids).
+        delegation: [systemd, all]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up rootless Docker and select its context
+        env:
+          DELEGATION: ${{ matrix.delegation }}
+        run: .github/scripts/setup-rootless-docker.sh "$DELEGATION"
+
+      - name: Record the Docker host
+        if: always()
+        run: .github/scripts/docker-host-facts.sh "$RUNNER_TEMP/host.txt"
+
+      - name: docker pull alpine:3
+        run: docker pull alpine:3
+
+      - name: make generic-docker-evidence
+        run: make generic-docker-evidence DIR="$RUNNER_TEMP/qualification" DOCKER="$(command -v docker)"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-qualification-rootless-${{ matrix.delegation }}
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/host.txt
+            ${{ runner.temp }}/qualification/
+            !${{ runner.temp }}/qualification/work-*/

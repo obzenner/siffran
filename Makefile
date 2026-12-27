@@ -676,6 +676,26 @@ generic-docker-install-candidate: ## EXPLICIT INSTALL: validate/publish CANDIDAT
 	@test -n "$(PROFILE)" -a -n "$(CANDIDATE)" -a -n "$(SANDBOX_HOME)" || { echo 'PROFILE, CANDIDATE, and SANDBOX_HOME are required' >&2; exit 2; }
 	@$(PYTHON) $(SCRIPTS)/generic_docker_install.py --profile "$(PROFILE)" --candidate "$(CANDIDATE)" --sandbox-home "$(SANDBOX_HOME)"
 
+# The Linux evidence the Docker qualification workflow uploads, and the same run on any machine: every step is one of
+# the operator targets above, in a new directory, so an installed authority (~/.empirica-plugin) is never read or
+# written. The first refusal stops the run; its one JSON line (the reason) is kept in DIR like every other output.
+GENERIC_DOCKER_PROFILES := docker-isolated-v1 docker-networked-v1
+.PHONY: generic-docker-evidence
+generic-docker-evidence: ## SCRATCH QUALIFICATION: qualify both profiles (IMAGE=, default alpine:3, already local; DOCKER= the absolute CLI) into a new DIR= (created mode 0700; canonical, under the home on Colima), install them into DIR/sandbox, then run empirica-preflight per profile with EMPIRICA_HOME and EMPIRICA_SANDBOX_HOME in DIR; keeps every output there; stops at the first refusal
+	@test -n "$(DIR)" -a -n "$(DOCKER)" || { echo 'DIR and DOCKER are required' >&2; exit 2; }
+	@test ! -e "$(DIR)" || { echo 'DIR must not exist yet: it is created, private, for this run only' >&2; exit 2; }
+	@mkdir -m 700 "$(DIR)" && mkdir -m 700 "$(DIR)/private" "$(DIR)/home"
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> qualify %s$(RESET)\n' "$$p"; \
+		$(MAKE) --no-print-directory generic-docker-qualify-candidate PROFILE=$$p IMAGE="$(or $(IMAGE),alpine:3)" \
+			DOCKER="$(DOCKER)" OUT="$(DIR)/private/$$p.json" WORK="$(DIR)/work-$$p" | tee "$(DIR)/qualify-$$p.json"; done
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> install %s$(RESET)\n' "$$p"; \
+		$(MAKE) --no-print-directory generic-docker-install-candidate PROFILE=$$p CANDIDATE="$(DIR)/private/$$p.json" \
+			SANDBOX_HOME="$(DIR)/sandbox" | tee "$(DIR)/install-$$p.json"; done
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> preflight requiring %s$(RESET)\n' "$$p"; \
+		EMPIRICA_HOME="$(DIR)/home" EMPIRICA_SANDBOX_HOME="$(DIR)/sandbox" EMPIRICA_SPIKE_PROFILE=$$p \
+			$(MAKE) --no-print-directory empirica-preflight ARGS=--json | tee "$(DIR)/preflight-$$p.json"; done
+	@printf '$(BOLD)Both profiles qualified, installed and resolved by the preflight; evidence in %s$(RESET)\n' "$(DIR)"
+
 empirica-generic-harness-check: ## Test the production-composed generic Docker coordinator without Docker
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica:$(PLUGINS_DIR)/empirica/tests $(PYTHON) $(EMPIRICA_GENERIC_HARNESS_TESTS)
 
