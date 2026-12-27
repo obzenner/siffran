@@ -489,7 +489,7 @@ async function looks(A) {
     const page = getComputedStyle(document.body).backgroundColor;
     const cells = [...document.querySelectorAll("[data-cell]")].map((c) => ({ standing: c.dataset.standing, bg: getComputedStyle(c).backgroundColor, r: ratio(getComputedStyle(c).backgroundColor, page) }));
     const cut = [...document.querySelectorAll("ev-rail a span.truncate")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText);
-    return { cut, family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check('300 12px "IBM Plex Mono"') && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "IBM Plex Mono" && f.status === "loaded"), cells, page }; })()`);
+    return { cut, family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check(getComputedStyle(document.body).fontWeight + ' 12px "IBM Plex Mono"') && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "IBM Plex Mono" && f.status === "loaded"), cells, page }; })()`);
   check(`look ${A.size} ${A.scheme}: the body is IBM Plex Mono, loaded`, /^"?IBM Plex Mono"?,/.test(got.family) && got.loaded, [got.family, got.loaded]);
   check(`look ${A.size} ${A.scheme}: every bucket and project in the rail shows its name in full (the mono widths)`, got.cut.length === 0, got.cut);
   const faint = got.cells.filter((c) => !(c.r >= 3));

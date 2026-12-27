@@ -59,8 +59,8 @@
   --duration-pulse: 1600ms;
   --duration-fly: 480ms;
   --duration-ring: 2400ms;
-  --font-weight-normal: 300;
-  --font-weight-medium: 400;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
   --font-weight-semibold: 500;
 }
 .dark {

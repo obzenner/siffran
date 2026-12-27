@@ -172,9 +172,11 @@ token utilities (`make ui-css`); no arbitrary values, no inline styles, no class
 fonts, a Lucide subset and idiomorph's ES module (0BSD, its LICENSE beside it) are vendored (`make ui-vendor`, versions and
 SHA-256 in `vendor/VERSIONS`) and `dist/` is committed, so the UI runs offline without Node.
 Colour pairs are checked for contrast in both schemes (`make ui-contrast`).
-The type is thin and small (V2): IBM Plex Mono Light (300) for the body, 400 and 500 for emphasis and nothing heavier
-(`weight` tokens, also emitted as runtime variables so Basecoat's components follow, and its text scale is mapped onto
-ours in `styles/app.css`); UI text 11–12 px, small text 10 px, an island's name and its sub-line 9 px (the floor). The header's brand is the favicon's own file
+The type is readable before it is dense (V3, which reverses V2's thin, small type): IBM Plex Mono Regular (400) for the
+body, 500 for emphasis and nothing heavier (`weight` tokens, also emitted as runtime variables so Basecoat's components
+follow, and its text scale is mapped onto ours in `styles/app.css`); UI text 13–14 px, small text 12 px, a map label
+10 px, an island's name and its sub-line 9 px (the floor). The spacing scale and the rail, list and sheet widths grew
+with it. The header's brand is the favicon's own file
 (`app/favicon.svg`, the page's icon link) and the word `app.brand`.
 
 ## Elements and layers

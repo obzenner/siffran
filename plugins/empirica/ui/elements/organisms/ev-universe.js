@@ -359,14 +359,14 @@ class EvUniverse extends EvElement {
       graph.root ? line({ x: c.sx, y: c.sy }, node(graph.root), "stroke-border") : "",
       ...chain.slice(1).map((p, n) => line(xy(chain[n]), xy(p), "stroke-muted-foreground"))].join("");
     const out = [`<svg class="absolute inset-0 size-full" aria-hidden="true" focusable="false" data-graph>${lines}</svg>`,
-      `<p class="absolute text-center text-xs font-medium tracking-wide uppercase leading-none ${TONE[st.tone]?.fg ?? TONE.neutral.fg}" data-run-word ${box({ ...word, x: c.sx + word.x, y: c.sy + word.y })}>${esc(said)}</p>`];
+      `<p class="absolute text-center text-map font-medium tracking-wide uppercase leading-none ${TONE[st.tone]?.fg ?? TONE.neutral.fg}" data-run-word ${box({ ...word, x: c.sx + word.x, y: c.sy + word.y })}>${esc(said)}</p>`];
     const r = G.claim_hit_px;
     for (const cl of claims) {
       const p = node(cl.id), sel = d.place.claim === cl.id, s = stateOf("claim", cl.state), marked = cl.kind !== "ordinary";
       const ring = marked ? `<circle r="${G.claim_px + 1}" fill="none" stroke="currentColor" stroke-dasharray="${G.shore_dash.join(" ")}"></circle>` : "";
       out.push(`<a class="pointer-events-auto absolute flex items-center justify-center rounded-full ${sel ? "ring-2 ring-ring" : ""}" href="${esc(d.href({ claim: sel ? null : cl.id }))}" data-orbit="${esc(cl.id)}" ${sel ? 'aria-current="true"' : ""} data-cx="${Math.round(p.x)}" data-cy="${Math.round(p.y)}" ${box({ x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r })} title="${esc(joined(cl.text, plain(`${s.copy}.label`), marked ? plain(`kind.${cl.kind}`) : ""))}">${shapeSvg("claim", cl.state, G.claim_px - 1, ring)}<span class="sr-only">${esc(cl.text)} ${t(`${s.copy}.label`)}${marked ? ` ${t(`kind.${cl.kind}`)}` : ""}</span></a>`);
       const lb = graph.labels.get(cl.id);
-      if (lb) out.push(`<a class="pointer-events-auto absolute truncate text-xs font-normal leading-none whitespace-nowrap text-muted-foreground hover:underline" href="${esc(d.href({ claim: sel ? null : cl.id }))}" tabindex="-1" aria-hidden="true" data-orbit-label="${esc(cl.id)}" title="${esc(cl.text)}" ${box({ ...lb, x: c.sx + lb.x, y: c.sy + lb.y })}>${esc(text.get(cl.id))}</a>`);
+      if (lb) out.push(`<a class="pointer-events-auto absolute truncate text-map font-normal leading-none whitespace-nowrap text-muted-foreground hover:underline" href="${esc(d.href({ claim: sel ? null : cl.id }))}" tabindex="-1" aria-hidden="true" data-orbit-label="${esc(cl.id)}" title="${esc(cl.text)}" ${box({ ...lb, x: c.sx + lb.x, y: c.sy + lb.y })}>${esc(text.get(cl.id))}</a>`);
     }
     attempts.forEach((a, n) => {
       if (!chain.length) return;
