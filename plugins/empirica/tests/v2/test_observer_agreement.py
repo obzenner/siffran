@@ -826,6 +826,20 @@ class NeedsOrderTests(unittest.TestCase):
             index.cursor_after("a" * 16 + "~0:x:p/r/1")
 
 
+class PageLineProgressTests(unittest.TestCase):
+    """A page line carries its run's claim progress exactly as the row holds it (the core's count of scoped and approved
+    claims), so a list row can say how far a run is without opening it; null where the row's history was not read."""
+
+    def test_every_line_s_progress_is_its_row_s(self):
+        observer = Observer(DemoSource(build_demo_store(24), 160, now=T0 + 60 * 86400))
+        rows = {r["key"]: r for r in observer.rows()}
+        lines = walk_pages(lambda c, n: observer.runs({}, c, n), 50)[0]
+        self.assertEqual(len(lines), len(rows), "every run, once")
+        for line in lines:
+            self.assertEqual(line["progress"], rows[line["key"]]["progress"], line["key"])
+        self.assertGreater(len({(x["progress"] or {}).get("approved") for x in lines}), 2, "the store holds varied progress")
+
+
 class BucketOrderTests(unittest.TestCase):
     """Each bucket of a page has one declared order (``observer_index.ORDERS``, the summary's ``orders``): the
     needs-a-human bucket the oldest question first, every other the most recent activity first, an untimed run after every

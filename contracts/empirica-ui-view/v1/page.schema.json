@@ -48,7 +48,8 @@
           "host",
           "session",
           "updated",
-          "generation"
+          "generation",
+          "progress"
         ],
         "properties": {
           "key": {
@@ -129,6 +130,34 @@
           "generation": {
             "type": "integer",
             "minimum": 1
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "required",
+                  "approved"
+                ],
+                "properties": {
+                  "required": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Claims in the run's scope."
+                  },
+                  "approved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Of those, the approved ones."
+                  }
+                }
+              }
+            ],
+            "description": "How far the run's scoped claims are, the row's own progress (row.schema.json) as the index holds it; null when the history was not read."
           }
         }
       }
