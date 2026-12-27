@@ -808,7 +808,7 @@ verify: ## The one hermetic gate: the installs (node_modules, dev-install, ui-in
 .PHONY: release-check
 release-check: check empirica-core-integration empirica-governance-check empirica-host-integration empirica-subagents-matrix empirica-pi-api-typecheck ## Deliberate pre-release gate: fast checks, integration diagnostics, the reviewed pi-subagents and Pi API matrices
 	@printf '\n$(BOLD)Automated release checks passed.$(RESET) They are not release evidence on their own; the rest is yours:\n'
-	@printf '  1. native qualification in each supported host (make native-qualification prints the operator procedure)\n'
+	@printf '  1. native qualification in each supported host: the release smoke, plus the sections the diff triggers (make native-qualification prints the operator procedure)\n'
 	@printf '  2. Docker qualification and install of each profile at this implementation digest (generic-docker-qualify-candidate, then generic-docker-install-candidate)\n'
 	@printf '  3. the live cells of contracts/empirica-docker-spike/v1/support-contract.json, observed by the operator\n'
 	@printf '  4. confirm the version bump is in plugin.json (make status)\n'

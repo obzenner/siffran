@@ -80,18 +80,19 @@ experimental result, and admits no `spike` result evidence.
 
 The generic authority implementation manifest is `IMPLEMENTATION_SOURCE_PATHS` in
 `plugins/empirica/adapters/sandbox/common.py`; changing any file in it changes the implementation digest, which
-invalidates every installed qualification. It binds every source on the public `ObserveAction` transport path,
-including the Pi response guard, and everything the sandbox loads, and it is exactly the closure of the roots
-declared beside it in `IMPLEMENTATION_ROOTS`:
+invalidates every installed qualification. It binds the code that drives Docker and nothing else: the five
+qualification probes and the production spike path run the same sandbox modules, and a record vouches only for code
+it exercised (ADR-0071 amendment, 2026-12-27). It is exactly the closure of the roots declared beside it in
+`IMPLEMENTATION_ROOTS`:
 
 <!-- implementation-roots -->
-- the host entry points: `.mcp.json` (it owns the Claude MCP ceiling), `adapters/mcp_server.py`, the shared bridge
-  `adapters/bridge.py`, the Claude transport `adapters/claude/transport.py`, the Pi stdio target `adapters/pi/bridge.py`, and the Pi
-  extension `adapters/pi/src/index.ts`;
 - `adapters/sandbox/generic_qualification.py`, the module the qualify and install scripts are thin argument adapters
-  over;
-- the vendored contract directory `vendor/contracts/empirica/v2`: every JSON document in it, since runtime code reads
-  them by constructed path.
+  over, and `adapters/sandbox/generic_harness.py`, the coordinator every production spike runs through (the
+  qualification reaches the same planner, execution, effects, journal, staging and authority modules);
+- the vendored contracts the runtime protocol reads by constructed path:
+  `vendor/contracts/empirica/v2/public-contract.json` (the spike limits), `vendor/contracts/empirica/v2/request.schema.json`
+  (the spike plan draft), `vendor/contracts/empirica/v2/response.schema.json`, `vendor/contracts/empirica/v2/state.schema.json` and
+  `vendor/contracts/empirica/v2/host-profiles.json`.
 <!-- /implementation-roots -->
 
 The closure adds every module a member imports, transitively. In Python, that is every `import` and
@@ -100,23 +101,18 @@ TypeScript, it is every relative `import` or `export … from` specifier, `impor
 dynamic `import()` or `require()` with a literal specifier. The standard library, `node:` builtins and bare npm
 specifiers are outside the plugin tree and are not bound. The Python runtime imports no third-party distribution
 (ADR-0074): any other import must resolve to a file, and `make empirica-runtime-check` proves the runtime starts on a
-clean interpreter at the 3.9 floor. Because `index.ts` imports the whole Pi extension and the Claude transport runs its package's
-`__init__`, an edit to a Pi UI module or to a Claude hook translator also invalidates installed
-qualification. No file is excluded by name; a file is outside the manifest only because no root reaches it. That
-covers:
+clean interpreter at the 3.9 floor. No file is excluded by name; a file is outside the manifest only because no
+root reaches it. That covers the host side of every spike, which deterministic tests and the native smoke guard
+instead:
 
-- `adapters/pi/private_bridge.py`, which `private-transport.ts` spawns: it dispatches only the private ingress
-  operations and refuses any other, so it cannot carry a public `ObserveAction`; it and the Claude driver are the only importers of the audit
-  launch modules `adapters/audit.py` and `adapters/audit_protocol.py`, which are therefore outside too;
-- the observer process (`adapters/observer/` — except `adapters/observer/discovery.py`, which PR 16 made
-  bound code because the host forms import it to link the observer UI — `application/observer*.py`, `core/observer.py`,
-  `core/spike_observer.py`) and the web UI (`plugins/empirica/ui/`), which display the already-persisted binding;
-- the hook entry points `hooks/*.py` and the Claude driver `adapters/claude/lifecycle.py`, lifecycle gates that no
-  root imports;
-- the empirica-preflight skill's script `skills/empirica-preflight/scripts/preflight.py`, which the Claude driver runs
-  as a child process and no root imports (the Pi gate that runs it, `adapters/pi/src/readiness-gate.ts`, is bound
-  through `index.ts`);
+- the host entry points and transports: `.mcp.json`, `adapters/mcp_server.py`, `adapters/bridge.py` (its wiring of the
+  sandbox is pinned by `make empirica-bridge-composition-check`), the Claude adapter (`adapters/claude/`, the
+  driver `lifecycle.py` and the hooks `hooks/*.py`), and the Pi bridge and extension (`adapters/pi/`);
+- the observer process (`adapters/observer/`, `application/observer*.py`, `core/observer.py`, `core/spike_observer.py`)
+  and the web UI (`plugins/empirica/ui/`), which display the already-persisted binding;
+- the empirica-preflight skill's script `skills/empirica-preflight/scripts/preflight.py`;
 - the two qualify/install scripts, thin argument adapters over `generic_qualification.py`;
+- the vendored `public-tools.json` and `public-contract.schema.json`, which no sandbox module reads;
 - the Pi compatibility inventories `adapters/pi/compat/*.json`, which describe the separately installed pi-subagents
   audit runtime.
 

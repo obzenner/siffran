@@ -103,3 +103,27 @@ degraded mode (`GenericSpikesUnavailable`, spikes refused as unavailable) is unc
 still stop or drift. But `/empirica` first runs the empirica-preflight gate, which resolves the run's profile through
 `GenericAuthorityResolver` and refuses the start when it does not resolve. Every installation therefore qualifies the
 profile its runs launch with before the first run. The other profile is qualified only for runs that use it.
+
+## Amendment (2026-12-27): a record binds the code that drives Docker, not the host transport
+
+The implementation manifest used to be the closure of every host entry point (`.mcp.json`, the MCP server, the bridge,
+the Claude transport, the Pi bridge and extension) plus the qualification module and every vendored contract: 109 files.
+Its rationale was that the whole `ObserveAction` path, including the Pi response guard, is part of what a spike result
+means. But the five probes never run through that path: they run `generic_qualification.py` and the sandbox modules.
+So a record vouched for transport code it had not exercised, and every edit to a Pi UI module or a Claude hook
+translator invalidated every installed record. In one day of 8.0.0 work, Colima was qualified three times for changes
+that could not alter what reaches Docker.
+
+The manifest is now the closure of `adapters/sandbox/generic_qualification.py` (the probes),
+`adapters/sandbox/generic_harness.py` (the coordinator every production spike runs through; the probes reach the same
+planner, execution, effects, journal, staging and authority modules), and the five vendored contracts the runtime
+protocol reads by path, among them the spike plan draft schema and the spike limits: 50 files. The rule is in
+`doc/testing.md` and `make empirica-manifest-check` derives it.
+
+The invariant is unchanged: a spike runs only when an installed record resolves against the exact sandbox code and
+contracts that will drive Docker, and a change to any of them still invalidates every record. What leaves the binding is
+the host side: the MCP server and its ceiling in `.mcp.json`, the bridge (whose sandbox wiring
+`make empirica-bridge-composition-check` pins), the Claude and Pi adapters and the observer. They stay guarded by the
+deterministic suites and the native qualification smoke, which are the checks that exercise them.
+
+The narrowing changes the implementation digest, so every installed record must be qualified and installed again once.

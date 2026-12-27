@@ -45,6 +45,11 @@ Repeat with `PROFILE=docker-networked-v1` if your runs launch with `EMPIRICA_SPI
 the [normative Docker support contract](../contracts/empirica-docker-spike/v1/README.md). The new
 installation applies to runs started after it.
 
+From 8.0.0 a record is bound only to the code that drives Docker: the sandbox modules and the contracts they read,
+not the Claude or Pi adapters, the MCP server or the observer (ADR-0071 amendment). An update that leaves the sandbox
+unchanged keeps your records; one that changes it shows *made for another Empirica build* in `empirica-preflight`,
+and you qualify again.
+
 ## Check the machine before the first run
 
 `/empirica` runs the `empirica-preflight` skill's check before it starts. It refuses on any `FAIL` and names the failed
