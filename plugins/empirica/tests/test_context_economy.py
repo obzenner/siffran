@@ -1926,7 +1926,7 @@ class ReferenceCleanupTests(unittest.TestCase):
     def test_the_hosts_doc_links_the_operations_doc_beside_the_host_ranges(self):
         hosts = (self.ROOT / "doc/hosts.md").read_text(encoding="utf-8")
         self.assertEqual(hosts.count("](governance-operations.md)"), 1)
-        self.assertLess(hosts.index("](governance-operations.md)"), hosts.index("## Empirica 7 spike authority"),
+        self.assertLess(hosts.index("](governance-operations.md)"), hosts.index("## Empirica 8 spike authority"),
                         "linked in the opening supported-surfaces block")
 
     def test_the_operator_facts_moved_to_the_operations_doc(self):
