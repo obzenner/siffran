@@ -1,7 +1,7 @@
 # The Empirica observer UI
 
 A read-only page for people. The **Universe**: every run a mark, each project an island, zoom from the store to an
-island to a run. The **Inbox**: buckets of what needs you, the calendar, and runs by standing. A run's **sheet**
+island to a run. **Mission control**: buckets of what needs you, the projects with what waits in each, the calendar, and runs by standing, each saying how far its claims are. A run's **sheet**
 (resizable): what it owes or how it ended, its immutable spike capability (unavailable or a safely abbreviated qualified
 binding, never live health), its claims with their read-only single-container spike requests and admitted results, its audits, attempts and history. Its human decisions each show the HITL document their host bound (ADR-0072, PR 15): the
 store's own status, the exact form beside `verified`, the honest refusals `missing`, `mismatch`, `too_large` and

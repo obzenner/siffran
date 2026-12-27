@@ -1,6 +1,6 @@
 // Small builders every view shares. They word facts the observer published (contract empirica-ui-view/v1) and decide
 // nothing: a state is its glyph and word, a count is the observer's count, a link is where the app says it goes.
-import { clip, count, esc, hostName, joined, stateHtml, t } from "../core/element.js";
+import { TONE, clip, count, esc, hostName, joined, stateHtml, t } from "../core/element.js";
 
 export const LINK = "text-foreground underline decoration-subtle underline-offset-2 hover:decoration-foreground";
 export const chip = (domain, value) => stateHtml(domain, value, "full");
@@ -50,7 +50,9 @@ export const list = (items, cls = "") => `<ul class="flex flex-col gap-xs ${cls}
 export const fact = (label, html) => `<div><dt class="text-xs text-muted-foreground">${label}</dt><dd class="text-s">${html}</dd></div>`;
 /** A collapsible section of the sheet: its title (with the count when it has one), open or closed. PR 17 §4: a
  * section is a block - a bordered card on its own surface - so the sections read apart from one another and from the
- * sheet around them, in both schemes (`make ui-contrast` holds the pairs the card's surface enters). */
-export const section = (id, title, body, { open = true, count: n = null } = {}) => `<details class="rounded-m border border-border bg-card p-xs" ${open ? "open" : ""} data-section="${id}">
-  <summary class="flex cursor-pointer items-baseline gap-xs text-m font-semibold" id="${id}">${title}${n === null ? "" : `<span class="text-xs font-normal text-muted-foreground">${n}</span>`}</summary>
+ * sheet around them, in both schemes (`make ui-contrast` holds the pairs the card's surface enters). V3: a section in a
+ * `tone` (what a human owes) is set apart on the same card by a thick edge and a title in that tone (not a tint: the
+ * muted text inside would fall under 4.5:1 on it). */
+export const section = (id, title, body, { open = true, count: n = null, tone = null } = {}) => `<details class="${tone ? `rounded-m border border-l-4 border-border bg-card p-s ${TONE[tone].edge}` : "rounded-m border border-border bg-card p-s"}" ${open ? "open" : ""} data-section="${id}">
+  <summary class="flex cursor-pointer items-baseline gap-xs text-m font-semibold ${tone ? TONE[tone].fg : ""}" id="${id}">${title}${n === null ? "" : `<span class="text-xs font-normal text-muted-foreground">${n}</span>`}</summary>
   <div class="flex flex-col gap-s pt-xs">${body}</div></details>`;

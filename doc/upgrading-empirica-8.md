@@ -105,3 +105,10 @@ server moved from `adapters/codex/` to `adapters/mcp/`, and the plugin's `.mcp.j
 The `codex-cli` host profile no longer exists in `host-profiles.json` or `public-tools.json`. A run with no human
 to ask (a delegated, non-interactive run) behaves as before. See the
 [ADR-0069 amendment](adr/0069-admit-hosts-and-audit-runtimes-by-range-and-observed-capability.md).
+
+## The observer UI is redesigned
+
+8.0.0 also carries the observer redesign: Mission control rows, a rail and a run sheet beside the Universe,
+readable type and the Catppuccin palette, plus the UI fixes prepared as 7.2.1 (which was not released on its own).
+Each page line now carries its run's claim progress (`progress` in `empirica-ui-view/v1`); the observer and the
+UI ship together, so nothing needs to be done.

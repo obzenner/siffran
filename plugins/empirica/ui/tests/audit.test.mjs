@@ -109,8 +109,8 @@ test("T8: an unused token, an unused semantic colour, an unused primitive and an
   assert.ok(has(audit(t), "T8 unused token", "spacing.9xl"));
   const u = base(); u.tokens.light.zz9 = { $value: "#000000" };
   assert.ok(has(audit(u), "T8 unused token", "light.zz9"));
-  const v = base(); v.tokens.primitive.neutral.zz9 = { $value: "#010101" };
-  assert.ok(has(audit(v), "T8 unused token", "primitive.neutral.zz9"));
+  const v = base(); v.tokens.primitive.latte.zz9 = { $value: "#010101" };
+  assert.ok(has(audit(v), "T8 unused token", "primitive.latte.zz9"));
   const w = base(); w.tokens.zz9 = { zz: { $value: "1px" } };
   assert.ok(has(audit(w), "T8 token group without a usage rule", "zz9"));
 });

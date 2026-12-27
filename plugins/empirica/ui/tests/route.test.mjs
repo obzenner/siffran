@@ -72,3 +72,10 @@ test("moving, Esc and the work view leave the decision behind with its run", () 
   const w = work(place, { ask: "decide_claim" });
   assert.equal(w.decision, null, "the work list shows runs, not one decision");
 });
+test("a decision belongs to its run: moving to another run, or closing it, drops it; a move within the run keeps it", () => {
+  const place = parse(P("view=work&run=abc&decision=0123456789ab"));
+  assert.equal(move(place, { run: "def", claim: null }).decision, null, "another run's link");
+  assert.equal(move(place, { run: null, claim: null }).decision, null, "the run closed");
+  assert.equal(move(place, { words: true }).decision, "0123456789ab", "a change that leaves the run");
+  assert.equal(move(place, { run: "abc" }).decision, "0123456789ab", "the same run");
+});

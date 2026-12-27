@@ -281,12 +281,13 @@ def marks(rows: list[Mapping[str, Any]], projects: list[str], complete: Iterable
 
 
 def line(row: Mapping[str, Any], label: str) -> dict[str, Any]:
-    """A run as one line of a page: what it is, where it stands, what it asks and since when, where, and when it changed."""
+    """A run as one line of a page: what it is, where it stands, what it asks and since when, where, when it changed, and
+    how far its scoped claims are."""
     session = row["session"] or {}
     return {"key": row["key"], "id": row["id"], "goal": row["goal"], "standing": row["standing"], "ask": row["ask"],
             "asked_at": row["asked_at"], "project": row["project"], "project_label": label,
             "host": session.get("host"), "session": session.get("label"), "updated": row["updated"],
-            "generation": row["generation"]}
+            "generation": row["generation"], "progress": row["progress"]}
 
 
 #: Each bucket's order inside a page, declared once (and published in the summary's ``orders``): which time it reads

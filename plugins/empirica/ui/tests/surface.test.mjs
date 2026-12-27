@@ -1,6 +1,6 @@
 // The run sheet's own surface and the quiet Copy's hiding, declared once (PR 17 §4, review 17-1). These pin the
 // declarations the two follow-ups named: the sheet pane sits on the semantic `sheet` token - one step below the page
-// in light (neutral.100 #f5f5f5), the page's own floor with the cards elevated above it in dark (neutral.950) - so the
+// in light (Latte crust below base), below the page with the cards elevated above it in dark (Mocha mantle) - so the
 // section cards (bg-card) stand out from the sheet in both schemes, and `identifier` chips' pair holds on it because
 // the contrast check names `sheet` among its surfaces; and a quiet Copy, until hover or focus, takes no space at all
 // (out of flow, untouchable, invisible) so an audit finding's sentence reads as a sentence, no blank gap after the
@@ -22,8 +22,10 @@ test("the sheet pane sits on the semantic sheet token, named for its place", () 
 });
 
 test("sheet is one step below the page in light, the page's floor with cards above it in dark", () => {
-  assert.equal(tokens.light.sheet.$value, "{primitive.neutral.100}", "light: neutral.100 (#f5f5f5), the coordinator's review 17-1 value");
-  assert.equal(tokens.dark.sheet.$value, "{primitive.neutral.950}", "dark: neutral.950, so the bg-card sections (#171717) separate from it by fill");
+  assert.equal(tokens.light.background.$value, "{primitive.latte.base}", "light: the page is Latte base");
+  assert.equal(tokens.light.sheet.$value, "{primitive.latte.crust}", "light: Latte crust, a step below base (review 17-1)");
+  assert.equal(tokens.dark.background.$value, "{primitive.mocha.base}", "dark: the page is Mocha base");
+  assert.equal(tokens.dark.sheet.$value, "{primitive.mocha.mantle}", "dark: Mocha mantle, below base, so the bg-card sections separate from it by fill");
 });
 
 test("the contrast check judges every pair on the sheet surface too", () => {

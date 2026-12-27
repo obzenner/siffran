@@ -10,8 +10,8 @@
 //     and a zoom's frames, and what only many runs have (a calendar of many project-days, a list longer than a page).
 //   MODE=shots OUT=<dir>  (make ui-shots)   about ten deterministic PNGs of the demo: a fixed clock, no motion, both
 //     schemes, written outside the repository, with their sha256.
-//   MODE=readme OUT=<dir>  (make readme-image)   the README's picture: the Universe of the generated demo store at
-//     README_N runs as of the same fixed instant, clean (no unread run, no unnamed project: only here), in UTC, no sheet open, both schemes, README_SIZE at README_DPR (the
+//   MODE=readme OUT=<dir>  (make readme-image)   the README's pictures: the Universe, Mission control and a run sheet of the generated demo store at
+//     README_N runs as of the same fixed instant, clean (no unread run, no unnamed project: only here), in UTC, both schemes, README_SIZE at README_DPR (the
 //     shots' machinery: the same session, clock and stillness); the same inputs give the same bytes.
 // Each journey states how many clicks it may take; typing is not a click. Every number the page shows is compared with
 // the observer's own answer. One line per check; exits 1 on any failure.
@@ -455,17 +455,16 @@ const INVARIANTS = `(() => {
   // one line: the crumbs and a row's time never wrap (a second line would be clipped by the bar or the row)
   const line = (e) => { const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight); return Number.isFinite(lh) ? lh : 1.6 * parseFloat(cs.fontSize); };
   for (const e of [...document.querySelectorAll("[data-crumbs] > *, [data-time]")].filter(seen)) if (e.getClientRects().length > 1 || box(e).height > 1.5 * line(e)) clipped.push(\`wrapped: \${e.outerHTML.slice(0, 80)}\`);
-  // alignment: in a list every row's glyph, goal, project and time share their edges, a row's parts one middle line, and
-  // the chips of one bar one line
+  // alignment: in a list every row's goal, standing (its second line's lead) and time share their edges, each line of a row
+  // its parts' one middle line, and the chips of one bar one line
   const ragged = [], edge = (name, els, side) => { const xs = [...new Set(els.filter(seen).map((e) => Math.round(box(e)[side])))]; if (xs.length > 1) ragged.push(\`\${name} \${side}: \${xs.join(",")}\`); };
   for (const list of document.querySelectorAll("[data-rows]")) {
     const rows = [...list.querySelectorAll("a.ev-row")].filter(seen);
     edge("rows", rows, "left"); edge("rows", rows, "right");
-    edge("glyphs", rows.map((r) => r.firstElementChild), "left");
     edge("goals", rows.map((r) => r.querySelector("[data-goal]")), "left");
-    edge("projects", rows.map((r) => r.querySelector("[data-project]")), "left");
-    edge("times", rows.map((r) => r.lastElementChild), "right");
-    for (const r of rows) { const mids = [...new Set([...r.children].filter(seen).map((c) => Math.round(box(c).top + box(c).height / 2)))]; if (Math.max(...mids) - Math.min(...mids) > 1) ragged.push(\`row \${r.dataset.run} middles: \${mids.join(",")}\`); }
+    edge("standings", rows.map((r) => r.querySelector("[data-facts]")?.firstElementChild), "left");
+    edge("times", rows.map((r) => r.querySelector("[data-time]")), "right");
+    for (const r of rows) for (const ln of r.children) { const mids = [...new Set([...ln.children].filter(seen).map((c) => Math.round(box(c).top + box(c).height / 2)))]; if (mids.length && Math.max(...mids) - Math.min(...mids) > 1) ragged.push(\`row \${r.dataset.run} middles: \${mids.join(",")}\`); }
   }
   for (const bar of document.querySelectorAll("[data-bottom], [data-top]")) {
     const mids = [...new Set([...bar.querySelectorAll(":scope > *, :scope > div > *")].filter(seen).map((c) => Math.round(box(c).top + box(c).height / 2)))];
@@ -489,7 +488,7 @@ async function looks(A) {
     const page = getComputedStyle(document.body).backgroundColor;
     const cells = [...document.querySelectorAll("[data-cell]")].map((c) => ({ standing: c.dataset.standing, bg: getComputedStyle(c).backgroundColor, r: ratio(getComputedStyle(c).backgroundColor, page) }));
     const cut = [...document.querySelectorAll("ev-rail a span.truncate")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText);
-    return { cut, family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check('300 12px "IBM Plex Mono"') && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "IBM Plex Mono" && f.status === "loaded"), cells, page }; })()`);
+    return { cut, family: getComputedStyle(document.body).fontFamily, loaded: document.fonts.check(getComputedStyle(document.body).fontWeight + ' 12px "IBM Plex Mono"') && [...document.fonts].some((f) => f.family.replace(/"/g, "") === "IBM Plex Mono" && f.status === "loaded"), cells, page }; })()`);
   check(`look ${A.size} ${A.scheme}: the body is IBM Plex Mono, loaded`, /^"?IBM Plex Mono"?,/.test(got.family) && got.loaded, [got.family, got.loaded]);
   check(`look ${A.size} ${A.scheme}: every bucket and project in the rail shows its name in full (the mono widths)`, got.cut.length === 0, got.cut);
   const faint = got.cells.filter((c) => !(c.r >= 3));
@@ -992,21 +991,37 @@ async function shots() {
   console.log(`pictures in ${out}`);
 }
 
-// ---- R · the README's picture (make readme-image): the Universe at the store's zoom, no sheet, both schemes ------------------
+// ---- R · the README's pictures (make readme-image): the Universe at the store's zoom, Mission control, and a run waiting on
+// a human open in its sheet beside Mission control (the first under Needs a human: the store is frozen, so always the same run),
+// both schemes ------------------
+const README_SHOTS = ["universe", "mission-control", "run"];
 async function readme() {
   if (!process.env.OUT) throw new Error("OUT=<dir>: where the README's pictures go");
   const out = path.resolve(process.env.OUT), crypto = await import("node:crypto");
   fs.mkdirSync(out, { recursive: true });
   for (const scheme of SCHEMES.slice().reverse()) {
-    await session({ name: "readme", base: BIG, data: "store" }, README_SIZE, async (A) => {
-      await A.go(""); await A.P.sleep(900);
-      const shown = await A.E(`({ islands: document.querySelectorAll("[data-island-label]").length, callouts: document.querySelectorAll("[data-callout]").length, chips: document.querySelectorAll("[data-hl]").length, sheet: document.body.hasAttribute("data-sheet") })`);
-      check(`readme ${scheme}: the Universe with its islands, at most ${catalogue.universe.callouts} callouts and the chips, no sheet`, shown.islands > 1 && shown.callouts >= 1 && shown.callouts <= catalogue.universe.callouts && shown.chips > 0 && !shown.sheet, shown);
-      const file = path.join(out, `universe-${scheme}.png`);
-      await A.P.shot(file);
-      const sum = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16);
-      check(`readme ${path.basename(file)} ${fs.statSync(file).size} bytes ${sum}`, fs.statSync(file).size > 1000, fs.statSync(file).size);
-    }, { scheme, clock: FROZEN, still: true, tz: "UTC", dpr: README_DPR });
+    for (const name of README_SHOTS) {
+      await session({ name: "readme", base: BIG, data: "store" }, README_SIZE, async (A) => {
+        if (name === "universe") {
+          await A.go(""); await A.P.sleep(900);
+          const shown = await A.E(`({ islands: document.querySelectorAll("[data-island-label]").length, callouts: document.querySelectorAll("[data-callout]").length, chips: document.querySelectorAll("[data-hl]").length, sheet: document.body.hasAttribute("data-sheet") })`);
+          check(`readme ${scheme}: the Universe with its islands, at most ${catalogue.universe.callouts} callouts and the chips, no sheet`, shown.islands > 1 && shown.callouts >= 1 && shown.callouts <= catalogue.universe.callouts && shown.chips > 0 && !shown.sheet, shown);
+        } else {
+          await A.go("&view=inbox"); await A.P.sleep(900);
+          const id = await A.E(`document.querySelector("[data-run]")?.dataset.run ?? null`);
+          check(`readme ${scheme}: Mission control lists runs`, Boolean(id), id);
+          if (name === "run") {
+            await A.go(`&view=inbox&run=${id}`); await A.P.sleep(900);
+            const shown = await A.E(`({ sheet: document.querySelectorAll("ev-sheet h1").length, now: document.querySelectorAll("ev-sheet section, ev-sheet details").length })`);
+            check(`readme ${scheme}: the run's sheet is open beside the list`, shown.sheet === 1 && shown.now > 0, shown);
+          }
+        }
+        const file = path.join(out, `${name}-${scheme}.png`);
+        await A.P.shot(file);
+        const sum = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16);
+        check(`readme ${path.basename(file)} ${fs.statSync(file).size} bytes ${sum}`, fs.statSync(file).size > 1000, fs.statSync(file).size);
+      }, { scheme, clock: FROZEN, still: true, tz: "UTC", dpr: README_DPR });
+    }
   }
   console.log(`pictures in ${out}`);
 }

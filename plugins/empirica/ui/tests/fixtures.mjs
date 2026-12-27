@@ -13,4 +13,4 @@ export const sheet = (scenario) => sheets[scenarios[scenario]];
 /** A runs-page line, as /api/runs gives it (the fields the row schema calls a line). */
 export const line = (r) => ({ key: r.key, id: r.id, goal: r.goal, standing: r.standing, ask: r.ask, asked_at: r.asked_at, project: r.project,
   project_label: summary.projects.find((p) => p.id === r.project)?.label ?? r.project, host: r.session?.host ?? null, session: r.session?.label ?? null,
-  updated: r.updated, generation: r.generation });
+  updated: r.updated, generation: r.generation, progress: r.progress });

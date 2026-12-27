@@ -4,7 +4,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 globalThis.HTMLElement ??= class {};  // the builders live beside the custom elements, which extend the DOM base
-const { calendarCells, calendarDays, calendarHtml, groupsHtml, railHtml, stripHtml } = await import("../elements/views/inbox.js");
+const { calendarCells, calendarDays, calendarHtml, groupsHtml, railHtml, standingBar, stripHtml } = await import("../elements/views/inbox.js");
+const { stateOf } = await import("../elements/core/element.js");
+const fc = (await import("fast-check")).default;
+const catalogue = (await import("../catalogue.json", { with: { type: "json" } })).default;
 const { rowHtml } = await import("../elements/views/rows.js");
 const { sheetHtml } = await import("../elements/views/sheet.js");
 const { byKey, line, rows, scenarios, sheets, summary } = await import("./fixtures.mjs");
@@ -250,6 +253,38 @@ test("the strip's runs are the observer's total, never a sum the page makes", ()
   const s = structuredClone(summary); s.aggregates.total = 4321;
   assert.match(visible(stripHtml(s, place, { go: () => "?", periodHref: () => "?" })), /4,321 runs/);
 });
+test("a project in the rail says how many of its runs wait on a human and how many it has: the observer's counts", () => {
+  const html = railHtml(summary, place, (f) => `?project=${f.project ?? ""}`);
+  for (const p of summary.projects) {
+    const item = html.slice(html.indexOf(`data-rail-project="${p.id}"`), html.indexOf("</a>", html.indexOf(`data-rail-project="${p.id}"`)));
+    assert.equal(/waiting/.test(text(item)), p.needs > 0, p.label);
+    if (p.needs) assert.match(text(item), new RegExp(`${p.needs.toLocaleString()} waiting`));
+    assert.match(text(item), new RegExp(`${p.runs.toLocaleString()} $`), "then its runs, a bare count like the buckets'");
+  }
+});
+test("a project's standing bar gives every standing it has its share of the cells, at least one, most urgent first", () => {
+  const order = summary.marks.standings;
+  fc.assert(fc.property(fc.dictionary(fc.constantFrom(...order), fc.integer({ min: 1, max: 5000 }), { minKeys: 1 }), (counts) => {
+    const cells = [...standingBar(order, counts).matchAll(/bg-tone-([a-z]+)/g)].map((m) => m[1]);
+    const present = order.filter((s) => counts[s]);
+    assert.equal(cells.length, Math.max(catalogue.project_bar_cells, present.length), "every cell drawn");
+    const total = present.reduce((n, s) => n + counts[s], 0);
+    // standings share tones (the three stopped ones are neutral), so the cells are judged by tone: each tone's cells are at
+    // least its standings' count, and within one cell a standing of its exact share of the cells it may grow
+    const tones = [...new Set(present.map((s) => stateOf("standing", s).tone))];
+    for (const tone of tones) {
+      const mine = present.filter((s) => stateOf("standing", s).tone === tone);
+      const n = cells.filter((c) => c === tone).length;
+      const exact = mine.reduce((x, s) => x + 1 + (counts[s] / total) * (cells.length - present.length), 0);
+      assert.ok(n >= mine.length && Math.abs(n - exact) < mine.length + 1e-9, `${tone}: ${n} cells for ${exact}`);
+    }
+    // most urgent first: the cells follow the summary's order of standings
+    const first = (tone) => cells.indexOf(tone);
+    const lead = present.map((s) => stateOf("standing", s).tone).filter((t, i, a) => a.indexOf(t) === i);
+    assert.deepEqual([...lead].sort((a, b) => first(a) - first(b)), lead);
+  }), { seed: 20261227, numRuns: 200 });
+  assert.equal(standingBar(order, {}), "", "no runs, no bar");
+});
 test("the rail lists the projects by name, the way a person looks one up", () => {
   const html = railHtml(summary, place, (f) => `?project=${f.project ?? ""}`);
   const order = [...html.matchAll(/\?project=([^"&]+)"/g)].map((m) => m[1]).filter(Boolean);
@@ -268,7 +303,7 @@ test("WORD BUDGET: the inbox and the sheets at the fixed fixtures hold no more t
   for (const [name, got] of Object.entries({ inbox, sheet })) {
     assert.ok(got <= budget[name] * 1.1, `${name}: ${got} words, budget ${budget[name]} (+10%); trim words, or raise the budget in a reviewed change`);
   }
-  assert.ok(budget.inbox < budget.p2.inbox && budget.sheet < budget.p2.sheet, "the budget is below what P2 said");
+  assert.ok(budget.sheet < budget.p2.sheet, "the sheet's budget is below what P2 said (V3 raised the inbox's above it on purpose)");
 });
 
 const copy = JSON.parse((await import("node:fs")).readFileSync(new URL("../copy/en.json", import.meta.url), "utf8"));
@@ -505,4 +540,12 @@ test("every spike profile the contract lists is worded by its own copy, on the r
     const own = text(sheetHtml(ctx(r, { claim })));
     assert.ok(own.includes(copy["spike.profile"].replace("{profile}", label)), `request: ${id}`);
   }
+});
+
+test("a decision document's path with a quote stays one attribute: Copy copies the whole path", () => {
+  const s = Object.values(sheets).find((x) => (x.decisions ?? []).some((d) => d.document));
+  const detail = structuredClone(s), d = detail.decisions.find((x) => x.document);
+  d.document.path = '/home/a"b/hitl/doc.json';
+  const html = sheetHtml(ctx(s, { detail }));
+  assert.ok(html.includes('text="/home/a&quot;b/hitl/doc.json"'), "the path is escaped inside its attribute");
 });

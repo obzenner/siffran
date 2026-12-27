@@ -219,6 +219,19 @@ test("ev-sheet says it is loading, or why the sheet is not here, and then shows 
   assert.equal(el.querySelectorAll("[data-claim]").length > 0, (s.row.claims ?? []).length > 0);
 });
 
+test("ev-work: a row is never left with the window's offset as its own height, wherever the list is scrolled (rows drawn over each other)", () => {
+  const many = Array.from({ length: 400 }, (_, i) => ({ ...line(rows[i % rows.length]), key: `k${i}`, id: `r${i}` }));
+  const walk = { rows: many, total: 400, next: null, loading: false, failure: null, unsearched: 0 };
+  const el = mount("ev-work", { walk, chips: [], ctx: { href: (id) => `?run=${id}`, now: 0, open: null, here: null }, empty: "list.empty.filter" });
+  for (const index of [120, 300, 399, 13, 0, 250, 0]) {
+    const box = el.querySelector("[data-scroll]");
+    box.scrollTop = index * 30;
+    el.reveal(index);
+    const styled = [...el.querySelectorAll("[data-row]")].filter((r) => r.getAttribute("style"));
+    assert.deepEqual(styled.map((r) => [r.dataset.id, r.getAttribute("style")]), [], `scrolled to ${index}: a row carries an inline style`);
+  }
+});
+
 test("ev-work draws a window of rows, counts them, says what it waits for, and reveals a row", () => {
   const many = Array.from({ length: 120 }, (_, i) => ({ ...line(rows[i % rows.length]), key: `k${i}`, id: `r${i}` }));
   const walk = { rows: many, total: 400, next: "c", loading: false, failure: null, unsearched: 2 };
@@ -227,7 +240,7 @@ test("ev-work draws a window of rows, counts them, says what it waits for, and r
   const el = mount("ev-work", { walk, chips, ctx, empty: "list.empty.filter" });
   const { start, end } = windowFor({ top: 0, view: 300, rowHeight: 30, count: many.length, overscan: catalogue.overscan, max: catalogue.max_rows });
   assert.deepEqual([...el.querySelectorAll("[data-row]")].map((r) => r.dataset.id), many.slice(start, end).map((r) => r.id));
-  assert.equal(el.querySelector("[data-after]").style.height, `${(many.length - end) * 30}px`);
+  assert.equal(el.querySelector("[data-rows]").style.paddingBottom, `${(many.length - end) * 30}px`);
   assert.equal(el.querySelector("h1").textContent, plain("work.count", { n: "400" }));
   assert.equal(el.querySelector("[data-chip]").getAttribute("href"), "?a");
   assert.ok(text(el.querySelector("[data-foot]")).startsWith(plain("work.more", { shown: "120", total: "400" })));
@@ -262,7 +275,7 @@ const view = (keyOpen = false, card = false) => ({ w: W, h: H, inset: viewInset(
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 const arcs = () => drawn.filter((c) => c[0] === "arc");
 const hasArc = (sx, sy, r) => arcs().some((c) => near(c[1], sx) && near(c[2], sy) && near(c[3], r) && c[4] === 0 && near(c[5], TURN));
-const tone = (s) => colours.get(`--tone-${stateOf("standing", s).tone}`);
+const tone = (s) => colours.get(`--tone-${stateOf("standing", s).tone}-mark`);  // a mark is a graphic: the tone's 3:1 mark
 function universe(p, extra) { const el = mount("ev-universe", udata(p, extra)); flush(); return el; }
 
 test("ev-universe at store zoom draws each island's shore and each mark where geometry puts them, in its standing's colour", () => {
@@ -652,7 +665,7 @@ test("ev-universe at a run's zoom fades every island and every other mark to the
   assert.ok(!drawn.some((d) => d[0] === "=globalAlpha" && d[1] === G.graph_dim));
 });
 
-test("ev-universe's crumbs: the store whole, then the island, then the run's goal, each a link up, the whole path in the title", () => {
+test("ev-universe's crumbs: the store whole, then the island, then the run's goal, each a link up, the cut goal whole in its title", () => {
   const key = Object.keys(sheets).find((x) => (sheets[x].row.claims ?? []).length > 1 && summary.marks.id.includes(sheets[x].row.id));
   const s = sheets[key], i = summary.marks.id.indexOf(s.row.id), p = summary.projects[summary.marks.project[i]], all = plain("universe.all", { n: summary.coverage.runs });
   const crumbs = (el) => [...el.querySelectorAll("[data-crumb]")].map((c) => [c.dataset.crumb, text(c), c.getAttribute("href")]);
@@ -660,12 +673,12 @@ test("ev-universe's crumbs: the store whole, then the island, then the run's goa
   document.body.innerHTML = "";
   const z = universe({ zoom: p.id });
   assert.deepEqual(crumbs(z), [["store", all, href({ zoom: null, run: null, claim: null })], ["project", p.label, href({ zoom: p.id, run: null, claim: null })]]);
-  assert.equal(z.querySelector("[data-crumbs]").title, `${all} › ${p.label}`);
+  assert.equal(z.querySelector("[data-crumbs]").title, "", "no title repeating crumbs already on screen");
   document.body.innerHTML = "";
   const r = universe({ run: s.row.id }, { sheet: s });
   assert.deepEqual(crumbs(r).map((c) => c[0]), ["store", "project", "run"], "the run's island from its mark, not the place's zoom");
   assert.equal(crumbs(r)[1][1], p.label);
-  assert.equal(r.querySelector("[data-crumbs]").title, `${all} › ${p.label} › ${s.row.goal}`);
+  assert.equal(r.querySelector('[data-crumb="run"]').title, s.row.goal, "the run's goal, cut in the crumb, whole in its title");
   assert.equal(r.querySelectorAll("[data-crumbs] > span[aria-hidden]").length, 2, "a separator between crumbs");
   document.body.innerHTML = "";
   assert.ok(text(universe({ run: s.row.id }, { sheet: null }).querySelector('[data-crumb="run"]')).startsWith(s.row.id.slice(0, 6)), "no sheet yet: the run's id");
@@ -773,4 +786,17 @@ test("ev-universe on an island counts the island's needs it could not call out i
   document.body.innerHTML = "";
   const more4 = universe({ zoom: p.id }, { summary: s }).querySelector("[data-more-needs]");
   assert.equal(text(more4), plain("universe.more", { n: p.needs + 4 - called }), "the observer's count less those drawn");
+});
+
+test("ev-universe keeps +N more when a poll changes only the top bar's crumb", () => {
+  const p = summary.projects.find((x) => x.needs > 0), s = structuredClone(summary), k = s.projects.findIndex((x) => x.id === p.id);
+  s.projects[k] = { ...s.projects[k], needs: p.needs + 4 };
+  document.body.innerHTML = "";
+  const el = universe({ zoom: p.id }, { summary: s });
+  const before = text(el.querySelector("[data-more-needs]"));
+  const polled = { ...s, coverage: { ...s.coverage, runs: s.coverage.runs + 1 } };  // a run that needs nobody arrived
+  el.data = udata({ zoom: p.id }, { summary: polled }); flush();
+  const more = el.querySelector("[data-more-needs]");
+  assert.ok(more, "the link is still there");
+  assert.equal(text(more), before);
 });

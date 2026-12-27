@@ -304,6 +304,8 @@ class ScaleSource:
         source = DriverSource(store)
         self._templates = [(source.read_state(k), source.timeline(k), source.history_revision(k), source.history(k),
                             source.workspace(k)) for k in source.keys()]
+        # A copy reads its decision documents as the run it copies does (the copy's state names that run's digests).
+        self._template_source, self._template_keys = source, list(source.keys())
         self._names = {}
         self._map: dict[RunKey, list[int]] = {}
         for i in range(n):
@@ -347,6 +349,9 @@ class ScaleSource:
 
     def workspace(self, key):
         return self._t(key)[4]
+
+    def document(self, key, document_digest):
+        return self._template_source.document(self._template_keys[self._map[key][0]], document_digest)
 
 
 class DemoSource(ScaleSource):

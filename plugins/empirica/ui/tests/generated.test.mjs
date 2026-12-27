@@ -18,7 +18,8 @@ const now = Date.UTC(2026, 9, 13, 12);
 const A = arbitraries(), FULL = arbitraries({ full: true });
 const STANDINGS = declared()["row.schema.json#/$defs/row/properties/standing"];
 // The glyph a row leads with: the standing's own markup, exactly.
-const lead = (html) => html.match(/<a [^>]*>\s*(<span class="inline-flex[^]*?<\/span><\/span>)/)?.[1];
+// a row's standing, glyph and word, leads its second line (the facts under the goal)
+const lead = (html) => html.match(/data-facts>(<span class="inline-flex[^]*?<span class="text-xs">[^<]*<\/span><\/span>)/)?.[1];
 const rowCtx = { href: (id) => `?run=${id}`, now, open: null, here: null };
 // A sheet ties its facts to its row in ways a schema cannot say (scripts/validate_ui_view.py detail_problems): these are
 // those ties, imposed on a schema-derived detail, and nothing else (the UI reads a sheet the observer published).
@@ -60,11 +61,11 @@ function coherent(d) {
 }
 const sheetCtx = (detail, extra = {}) => ({ row: detail.row, project: null, detail, attempts: detail.attempts ?? [detail.row], notice: null, claim: null, now, href: () => "?", ...extra });
 
-test("every generated row renders, and leads with its standing's glyph", () => {
+test("every generated row renders, and its facts lead with its standing's glyph and word", () => {
   fc.assert(fc.property(A.row, (r) => {
     const html = rowHtml(line(r), rowCtx);
     assert.doesNotMatch(html, HOLE);
-    assert.equal(lead(html), stateHtml("standing", r.standing, "glyph"));
+    assert.equal(lead(html), stateHtml("standing", r.standing, "small"));
   }), RUNS);
 });
 
@@ -74,7 +75,7 @@ test("a row's standing word comes from its standing alone: any other field, chan
     const swapped = { ...other, standing: r.standing };
     assert.equal(lead(rowHtml(line(swapped), rowCtx)), lead(rowHtml(line(r), rowCtx)));
     // the standing alone changed: the word is the new standing's
-    assert.equal(lead(rowHtml(line({ ...r, standing }), rowCtx)), stateHtml("standing", standing, "glyph"));
+    assert.equal(lead(rowHtml(line({ ...r, standing }), rowCtx)), stateHtml("standing", standing, "small"));
   }), RUNS);
 });
 
