@@ -194,7 +194,16 @@ function paintSheet() {
   if (place.view === "universe") paintMain();
   const { row, attempts } = s.sheet;
   const project = summary?.projects.find((p) => p.id === row.project) ?? null;
-  $("sheet").data = { row, project, detail: s.sheet, attempts, notice, claim: place.claim, decision: place.decision, now: now(), href: (changes) => linkTo(changes) };
+  try {
+    $("sheet").data = { row, project, detail: s.sheet, attempts, notice, claim: place.claim, decision: place.decision, now: now(), href: (changes) => linkTo(changes) };
+  } catch (e) {
+    // a bug in drawing this sheet (it is drawn when its answer arrives, outside tick's catch): say so, with Retry
+    console.error(e);
+    status = "page";
+    $("sheet").data = { pending: true, notice: "app.status.page" };
+    paintMain();
+    return;
+  }
   document.title = plain("page.title.run", { goal: clip(row.goal ?? "", 60) });
   if (place.decision) $("sheet").querySelector("[data-decision-match]")?.scrollIntoView({ block: "center" });
 }
