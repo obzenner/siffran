@@ -95,3 +95,11 @@ The reason is operator cost: qualifying two macOS engines doubles the live matri
 The change touches `generic_authority.py`, so every installed record must be qualified and installed again. A Docker Desktop record can no longer resolve, so its pending journals cannot be recovered by Empirica: finish every Docker Desktop spike run before upgrading, or resolve its journals by the exact-ID operator procedure in the support contract. The pinned `docker info` fixture is now a live Colima 0.10.3 capture (vz, Engine 29.5.2, CLI 29.10.2, arm64, containerd store).
 
 Release qualification (8.0.0, 2026-12-27, commit 197cd2a, implementation digest `sha256:3ed60a9b…`): the tier-1 cell, Colima 0.10.3 (vz) default profile on arm64, Engine 29.5.2, CLI 29.10.2, containerd store, image `alpine:3`. Both profiles qualified and installed: `docker-isolated-v1` record `sha256:d5d6cfc2…`, `docker-networked-v1` record `sha256:b6be5726…`. In each, all five probes (realization PASS, natural-125 FAIL, output-overflow UNAVAILABLE_OUTPUT_LIMIT, timeout UNAVAILABLE_TIMEOUT, network-profile PASS) returned the expected outcome with cleanup proven, and no container remained. The amd64 cell was not run on hardware.
+
+## Amendment (2026-12-27): a missing spike authority refuses the start
+
+A run no longer starts on a machine without a working spike sandbox for its profile (ADR-0075). The resolver's
+degraded mode (`GenericSpikesUnavailable`, spikes refused as unavailable) is unchanged inside a run, where an engine can
+still stop or drift. But `/empirica` first runs the empirica-preflight gate, which resolves the run's profile through
+`GenericAuthorityResolver` and refuses the start when it does not resolve. Every installation therefore qualifies the
+profile its runs launch with before the first run. The other profile is qualified only for runs that use it.

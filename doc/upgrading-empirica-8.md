@@ -20,7 +20,11 @@ different builds.
 * Anyone who installed Python packages (`jsonschema`, `referencing`) for Empirica: they can be removed.
 * Anyone using either plugin from Codex: there is no Codex package any more.
 
-Claude Code and Pi users without spike qualification have nothing to do.
+* **Every operator, including those who never ran a spike.** `/empirica` now checks the machine before it creates a
+  run and refuses when the spike sandbox for the run's profile is missing or does not resolve (ADR-0075). Spikes are
+  decided by the evidence as a run goes, so a run that starts without one cannot finish if it needs one. Qualify the
+  profile your runs launch with (below), then run the `empirica-preflight` skill (`make empirica-preflight` in a
+  checkout) to see every remaining failure and its fix.
 
 ## Qualify the spike sandbox again
 
@@ -37,9 +41,25 @@ make generic-docker-qualify-candidate PROFILE=docker-isolated-v1 IMAGE=<image> D
 make generic-docker-install-candidate PROFILE=docker-isolated-v1 CANDIDATE=<that file> SANDBOX_HOME="$HOME/.empirica-plugin/sandbox"
 ```
 
-Repeat with `PROFILE=docker-networked-v1` if you use it. The operator steps and their arguments are unchanged; see [hosts](hosts.md#empirica-8-spike-authority) and
+Repeat with `PROFILE=docker-networked-v1` if your runs launch with `EMPIRICA_SPIKE_PROFILE=docker-networked-v1`; only the profile a run launches with is required. The operator steps and their arguments are unchanged; see [hosts](hosts.md#empirica-8-spike-authority) and
 the [normative Docker support contract](../contracts/empirica-docker-spike/v1/README.md). The new
 installation applies to runs started after it.
+
+## Check the machine before the first run
+
+`/empirica` runs the `empirica-preflight` skill's check before it starts. It refuses on any `FAIL` and names the failed
+checks. Run the skill yourself to see all of them with their fixes: `/empirica:empirica-preflight` on Claude,
+`/skill:empirica-preflight` on Pi, or `make empirica-preflight` (`PI=1` for Pi) in a checkout. It checks:
+- the Python floor and the runtime;
+- the host version;
+- on Claude, the MCP server; on Pi, Node 22.6;
+- the state home;
+- git and the project's work tree;
+- the spike sandbox for the run's profile, and its journals;
+- on Claude, an auditor distinct from the author.
+
+A passing result is reused for up to seven days while nothing it depends on changes. The spike sandbox, the project
+and the auditor are checked again at every start.
 
 ## macOS: Colima instead of Docker Desktop
 

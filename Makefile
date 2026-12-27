@@ -172,7 +172,7 @@ check-ci: ## Fast contributor gate except Pi and UI (PI_CHECKS=1 includes them),
 check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor
 	@printf '$(BOLD)==> static suite ok$(RESET)\n'
 
-check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
+check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check empirica-preflight-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
 	@printf '$(BOLD)==> core suite$(RESET)\n'
 	@$(PYTHON) lib/obligations/tests/test_obligations.py
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_FRESHNESS_TESTS)
@@ -263,6 +263,7 @@ check-claude: methodologist-mcp-check dev-python ## Fast Claude payload, lifecyc
 	@$(MAKE) --no-print-directory empirica-governance-host-check ARGS='-k host_owned'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k test_post_model_switch_updates_read_only_context_without_revoking_approval'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k ClaudeAuditorAliasTests'
+	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k PreflightGateTests'
 
 check-pi: dev-python pi-governance-dialog-golden pi-bundle-check methodologist-pi-check empirica-pi-check pi-auditor-resolution-unit-check empirica-identity-pi-levels-check empirica-pi-private-bridge-check ## Fast Pi package, type, unit, guard, and bounded bridge tests — needs Node
 	@printf '$(BOLD)==> pi suite ok$(RESET)\n'
@@ -713,9 +714,13 @@ claude-subagent-models: ## Report requested vs served Claude subagent models: ma
 adr-list: ## List all ADRs with their status
 	@if command -v adrs >/dev/null 2>&1; then adrs --ng list; else ls -1 $(ADR_DIR)/*.md; fi
 
-.PHONY: doctor
-doctor: ## empirica preflight: report baseline host capability without inference
-	@PYTHONPATH=plugins/empirica $(PYTHON) -c 'from adapters.claude.preflight import main; raise SystemExit(main())' $(ARGS)
+.PHONY: empirica-preflight-check
+empirica-preflight-check: ## Test the empirica-preflight script hermetically: record, gate, spike phases, journals, project, auditor (no Docker)
+	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(PLUGINS_DIR)/empirica/tests/test_preflight_skill.py
+
+.PHONY: empirica-preflight
+empirica-preflight: ## Check that this machine can run Empirica, spikes included, on the python3 hooks use (PI=1 for Pi; writes only its record)
+	@PATH='$(HOST_PATH)' python3 $(PLUGINS_DIR)/empirica/skills/empirica-preflight/scripts/preflight.py --host $(if $(PI),pi,claude) $(ARGS)
 
 # Dogfooding (see docs/packages.md "Scope and Deduplication" in pi): the committed .pi/settings.json
 # adds this checkout as a project-local package and applies autoload:false DELTAs that exclude the

@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 
 from adapters import bridge as application_bridge
@@ -222,11 +224,16 @@ def _main_model(payload: Mapping[str, object]) -> str | None:
     ``/model`` can find only the previous turn's message there, from the model switched away from. A subagent's hook
     (``agent_id``) carries the subagent's model, which is never the main author's, so it falls back to the transcript, as
     does a host too old to send the field."""
+    return _main_model_observed(payload)[0]
+
+
+def _main_model_observed(payload: Mapping[str, object]) -> tuple[str | None, str]:
+    """``_main_model`` with where it came from, so the recorded author names its real source."""
     if not payload.get("agent_id"):
         served = _served_model(payload)
         if served is not None:
-            return served
-    return _parse_current_assistant_model(payload.get("transcript_path"))
+            return served, "claude-hook-payload"
+    return _parse_current_assistant_model(payload.get("transcript_path")), "claude-main-transcript"
 
 
 def _resolved_identity(name: str, environ: Mapping[str, str]) -> str | None:
@@ -278,12 +285,12 @@ def _auditor_alias(payload: Mapping[str, object], environ: Mapping[str, str],
 
 
 def _governance_context(payload, handle):
-    model = _main_model(payload)
+    model, source = _main_model_observed(payload)
     # to_model is host-native PostModelSwitch input, never author tool content.
     if payload.get("hook_event_name") == "PostModelSwitch":
-        model = payload.get("to_model")
+        model, source = payload.get("to_model"), "claude-post-model-switch"
     response = application_bridge.trusted_governance_context(CLAUDE_PROFILE_ID, handle, {
-        "author": _model_observation(model, source="claude-main-transcript"),
+        "author": _model_observation(model, source=source),
         "ingress": _protocol.host_profile(CLAUDE_PROFILE_ID)["approval_ingress"]})
     if response.get("result", {}).get("type") not in {"Allow", "Inert"}:
         raise RuntimeError("governance context unavailable")
@@ -294,6 +301,43 @@ def _emit_start_block(reason: str) -> None:
     sys.stdout.write("\n")
 
 
+PREFLIGHT_SCRIPT = Path(__file__).resolve().parents[2] / "skills" / "empirica-preflight" / "scripts" / "preflight.py"
+PREFLIGHT_TIMEOUT_SECONDS = 22
+PREFLIGHT_ADVICE = "Run /empirica:empirica-preflight for the fixes."
+
+
+def _preflight_gate(payload: Mapping[str, object]) -> str | None:
+    """``None`` when the machine is ready, else why ``/empirica`` must not start.
+
+    The checks and their record belong to the preflight skill's script, run here as a child so they never join the
+    adapter's import closure. A missing, failing, slow or unreadable verdict refuses the start: a run is never opened on a
+    machine that cannot finish it. The core still decides every spike and audit; this only refuses to begin."""
+    command = [sys.executable, str(PREFLIGHT_SCRIPT), "--gate", "--host", "claude"]
+    model = _main_model(payload)
+    if model:
+        command += ["--author-model", model]
+    cwd = payload.get("cwd")
+    if isinstance(cwd, str) and os.path.isdir(cwd):
+        command += ["--cwd", cwd]
+    try:
+        proc = subprocess.run(command, capture_output=True, text=True, timeout=PREFLIGHT_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return f"the preflight check did not finish in {PREFLIGHT_TIMEOUT_SECONDS} s. {PREFLIGHT_ADVICE}"
+    except OSError as exc:
+        return f"the preflight check could not run ({exc}). {PREFLIGHT_ADVICE}"
+    try:
+        verdict = json.loads((proc.stdout.strip().splitlines() or [""])[-1])
+    except ValueError:
+        verdict = None
+    if not isinstance(verdict, dict) or not isinstance(verdict.get("ok"), bool):
+        return f"the preflight check gave no verdict. {PREFLIGHT_ADVICE}"
+    if verdict["ok"]:
+        return None
+    failed = [item for item in verdict.get("failed", []) if isinstance(item, dict)]
+    named = "; ".join(f"{item.get('id')}: {item.get('detail')}" for item in failed[:3]) or "a check failed"
+    return f"this machine is not ready ({named}). {PREFLIGHT_ADVICE}"
+
+
 def run_start_main() -> int:
     """UserPromptExpansion: activate and inject the opaque handle/public tool contract."""
     try:
@@ -301,6 +345,11 @@ def run_start_main() -> int:
         invocation = parse_invocation(payload, environ=os.environ)
         if invocation.unknown_flags:
             _emit_start_block("unknown flags: " + " ".join(invocation.unknown_flags))
+            return 0
+        # A start the core refuses anyway (no goal) keeps the core's own reason; every other start meets the gate first.
+        not_ready = _preflight_gate(payload) if invocation.goal.strip() else None
+        if not_ready is not None:
+            _emit_start_block(not_ready)
             return 0
         try:
             response = dispatch_start_run(payload)

@@ -6,12 +6,26 @@ Which hosts and versions Empirica supports, how Pi admits its audit runtime, and
 
 Operator-side governance facts (the review document, decision timeout, reviewer configuration) are in [governance-operations.md](governance-operations.md).
 
-Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a Pi outside it, or one whose version cannot be read, is refused with `host.version_unsupported` and nothing starts); Claude Code's range (`>=2.1.278,<2.2.0`) is the documented supported range and is not checked (hook payloads carry no version), so Claude is admitted by observed capability; the pi-subagents range is enforced at runtime.
+Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a Pi outside it, or one whose version cannot be read, is refused with `host.version_unsupported` and nothing starts); Claude Code's range (`>=2.1.278,<2.2.0`) is checked by the readiness gate below where `claude` resolves (hook payloads carry no version, so an unreadable version is a warning and Claude is otherwise admitted by observed capability); the pi-subagents range is enforced at runtime.
 
 Author identity on Claude: from Claude Code 2.1.345 each hook names the model serving the session, and Empirica records
 that as the producer of the evidence. Older releases in the range send no model, so Empirica reads the newest assistant
 message in the session transcript. Claude Code writes that file late, so there the first tool call after `/model` can still
 be recorded under the model switched away from.
+
+Machine readiness: `/empirica` runs the `empirica-preflight` skill's check before it creates a run and refuses on any
+failure, naming the failed checks ([ADR-0075](adr/0075-refuse-to-start-a-run-on-a-machine-that-cannot-finish-it.md)).
+It checks:
+- the Python floor and the runtime;
+- the host version;
+- on Claude, the MCP server; on Pi, Node 22.6;
+- the state home;
+- git 2.31 and the project's work tree;
+- the qualified spike sandbox for the run's profile, and its journals;
+- on Claude, an auditor distinct from the author.
+
+Run the skill (`/empirica:empirica-preflight`, `/skill:empirica-preflight`, or `make empirica-preflight`) to see each
+failure with its fix.
 
 Python: every host starts the runtime with the `python3` on its `PATH`, which must be 3.9 or newer (macOS's own
 `/usr/bin/python3` is). The runtime imports only the standard library, so nothing is installed for it

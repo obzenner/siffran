@@ -125,3 +125,9 @@ them". This is that round, and it widens to Methodologist: Codex is not a suppor
   them as describing no shipped host. The supported hosts are Claude Code and Pi; ADR-0061's list of withdrawn flags
   is history and is unaffected.
 
+
+## Amendment (2026-12-27): the Claude version range is checked at start where it can be read
+
+Hook payloads still carry no host version, so the hooks admit Claude by observed capability. The empirica-preflight
+gate (ADR-0075) reads `claude --version` where `claude` resolves on the hook's `PATH`, and refuses a start outside
+`>=2.1.278,<2.2.0`. An unreadable version is a warning, not a refusal. The profile id still carries no version.

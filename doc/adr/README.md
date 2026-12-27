@@ -72,6 +72,7 @@ Adapters share one host-neutral bridge; Claude and Pi translate into it.
 - [ADR-0068](0068-record-host-boundaries-as-data-and-end-every-turn-by-control-mode.md) — Record host boundaries as data and end every turn by control mode, on every host
 - [ADR-0069](0069-admit-hosts-and-audit-runtimes-by-range-and-observed-capability.md) — Admit hosts and audit runtimes by range and observed capability
 - [ADR-0074](0074-run-the-empirica-runtime-on-a-stock-python3-3-9-with-the-standard-library-only.md) — Run the Empirica runtime on a stock python3 3.9 with the standard library only
+- [ADR-0075](0075-refuse-to-start-a-run-on-a-machine-that-cannot-finish-it.md) — Refuse to start a run on a machine that cannot finish it
 
 ## Empirica 4.0 consolidation
 

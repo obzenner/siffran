@@ -37,7 +37,8 @@ Empirica `8.0.0` uses wire `empirica/v2` and exact `empirica.run/4` state. Deter
 are closed single-container `empirica.spike-plan-draft/2` workloads bound once to an operator-qualified
 `docker-isolated-v1` or `docker-networked-v1` authority, with no command-string or ambient
 host-shell fallback. Any tool can be the argv; every limit an agent sees is the public-contract clause
-`evidence/spike/limits`. See the [Empirica 8 upgrade guide](doc/upgrading-empirica-8.md), and the [7](doc/upgrading-empirica-7.md)
+`evidence/spike/limits`. `/empirica` starts a run only on a machine that passes the `empirica-preflight` skill's check,
+spike sandbox included; run that skill to see what is missing. See the [Empirica 8 upgrade guide](doc/upgrading-empirica-8.md), and the [7](doc/upgrading-empirica-7.md)
 and [6](doc/upgrading-empirica-6.md) guides.
 
 ## Usage

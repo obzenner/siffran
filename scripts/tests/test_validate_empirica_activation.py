@@ -184,6 +184,7 @@ class SkillOrderTests(unittest.TestCase):
         "Discard refuted claims or replace them with narrower ones; never preserve a preferred design by grading contrary evidence away. New claims attach to the root and pass through both folds (section 8).",
         "Evidence leaves, attribution, child events, and audit verdicts are trusted host ingress; submit only the author actions the host exposes. Do delegated work through Empirica's children: work by an external agent CLI is neither budgeted nor attributed to a producer.",
         "Stop before investigation and report the exact unsupported capability when a public tool or the auditor launch is absent, when the start refuses the host, or when the host is unknown; never borrow another host's capabilities, imitate a missing operation in prose, or write runtime artifacts by hand.",
+        "When `/empirica` refuses to start because this machine is not ready, tell the user to run the `empirica-preflight` skill; it names each failed check and its fix.",
         "At invocation, begin with section 6; the loop, audit and terminal steps in sections 2\u20135 apply once investigation is admitted.",
         "After each evidence batch, reread it, drop refuted branches, add only claims the evidence forces, and take the next call it names. Do not loop on unchanged state or infer convergence from confidence-like language;",
         "Approval is not convergence: it means the evidence passed the service's rules, not that it convinces.",

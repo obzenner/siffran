@@ -405,13 +405,14 @@
       "boundary": "HB-ACT",
       "title": "a human-typed command starts a run with the verbatim goal",
       "control_mode_dependent": false,
-      "outcomes": "- Claude: `started` | `refused` (structural `Block`: empty goal, unknown flag, non-interactive auto without delegation → \"Empirica did not start: …\", exit 0) | `faulted` (same block, operator-visible code) | `internal-error` (block \"internal error\"). Start never wedges prompt expansion.\n- Pi: `started` | `refused` (notify \"/empirica could not start a run: …\") (the `/empirica` command's own refusals: empty goal, unknown flag, owner refusal).",
+      "outcomes": "- Claude: `started` | `refused` (structural `Block`: empty goal, unknown flag, non-interactive auto without delegation → \"Empirica did not start: …\", exit 0) | `not-ready` (the empirica-preflight gate refused before StartRun, ADR-0075: same block naming the failed checks and `/empirica:empirica-preflight`; an empty goal keeps the core's refusal) | `faulted` (same block, operator-visible code) | `internal-error` (block \"internal error\"). Start never wedges prompt expansion.\n- Pi: `started` | `refused` (notify \"/empirica could not start a run: …\") (the `/empirica` command's own refusals: empty goal, unknown flag, owner refusal) | `not-ready` (the readiness gate refused after those and before StartRun, ADR-0075: \"/empirica not started: this machine is not ready (…)\"; stderr and exit 1 in print/JSON mode).",
       "scenarios": [
         "EHB-ACT-01",
         "EHB-ACT-02",
-        "EHB-ACT-03"
+        "EHB-ACT-03",
+        "EHB-ACT-06"
       ],
-      "sources": "ADR-19 (Creation), ADR-33, ADR-60 (\"A run requires a nonblank goal … Trusted host activation records invocation provenance\"), QREF scenarios `activation_verbatim_goal`, `empty_goal_refusal`, `noninteractive_auto_refusal`; CODE `P/adapters/claude/lifecycle.py:291-324`, `P/adapters/claude/run_start.py`."
+      "sources": "ADR-19 (Creation), ADR-33, ADR-60 (\"A run requires a nonblank goal … Trusted host activation records invocation provenance\"), QREF scenarios `activation_verbatim_goal`, `empty_goal_refusal`, `noninteractive_auto_refusal`; CODE `P/adapters/claude/lifecycle.py` (`run_start_main`, `_preflight_gate`), `P/adapters/claude/run_start.py`, ADR-0075, `P/skills/empirica-preflight/scripts/preflight.py`, `P/adapters/pi/src/readiness-gate.ts`."
     },
     {
       "id": "HX-ACT-02",
@@ -428,14 +429,14 @@
     {
       "id": "HX-ADM-01",
       "boundary": "HB-ADM",
-      "title": "the Pi version is checked against its range at start; the Claude range is documented; the pi-subagents range is enforced at runtime",
+      "title": "the Pi version is checked against its range at start; the Claude range is checked by the readiness gate where readable; the pi-subagents range is enforced at runtime",
       "control_mode_dependent": false,
-      "outcomes": "- Pi: `>=1.0.0,<2.0.0` (user ruling 2026-10-08; nothing older is supported, ADR-0069); qualified version `1.1.0`; profile id `pi+pi-subagents-foreground-audit-v1` (the policy, never a version, ADR-0069). `/empirica` reads Pi's own version (`VERSION` of `@earendil-works/pi-coding-agent`) and refuses to start outside the range, or when the version cannot be read, with `host.version_unsupported` naming the observed version and the range; in print and JSON mode the refusal goes to stderr and exits 1. The one check is `checkHostVersion` in `host-profile.ts`, which reads the range from the contract.\n- Claude: interval `>=2.1.278,<2.2.0`; qualified version `2.1.296` (the version the long-running scenarios run on); profile id `claude-code`, which never carries a version (ADR-0069). The interval is the documented supported range and is **not checked**: hook payloads carry no host version. Claude is admitted by observed capability.\n- pi-subagents: its range is enforced at runtime (`HX-ADM-02`).",
+      "outcomes": "- Pi: `>=1.0.0,<2.0.0` (user ruling 2026-10-08; nothing older is supported, ADR-0069); qualified version `1.1.0`; profile id `pi+pi-subagents-foreground-audit-v1` (the policy, never a version, ADR-0069). `/empirica` reads Pi's own version (`VERSION` of `@earendil-works/pi-coding-agent`) and refuses to start outside the range, or when the version cannot be read, with `host.version_unsupported` naming the observed version and the range; in print and JSON mode the refusal goes to stderr and exits 1. The one check is `checkHostVersion` in `host-profile.ts`, which reads the range from the contract.\n- Claude: interval `>=2.1.278,<2.2.0`; qualified version `2.1.296` (the version the long-running scenarios run on); profile id `claude-code`, which never carries a version (ADR-0069). Hook payloads carry no host version, so the hooks admit Claude by observed capability; the readiness gate (ADR-0075) reads `claude --version` where it resolves and refuses a version outside the interval (unreadable is a warning, not a refusal), and warns below 2.1.345, where the author model comes from the transcript.\n- pi-subagents: its range is enforced at runtime (`HX-ADM-02`).",
       "scenarios": [
         "EHB-ADM-01",
         "EHB-ADM-02"
       ],
-      "sources": "ADR-52 (decision and its amendments), ADR-0069 (G5-R2 and G9-R1), `contracts/empirica/v2/host-profiles.json` (`version` and `compatibility`), `plugins/empirica/adapters/pi/src/host-profile.ts` (`checkHostVersion`), PROGRESS \"User ruling 2026-10-08\" and \"G19b round\". Tests: `plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (G19b)…`, `scripts/tests/test_validate_empirica_activation.py::test_the_committed_skill_is_accepted`."
+      "sources": "ADR-52 (decision and its amendments), ADR-0069 (G5-R2 and G9-R1), `contracts/empirica/v2/host-profiles.json` (`version` and `compatibility`), `plugins/empirica/adapters/pi/src/host-profile.ts` (`checkHostVersion`), PROGRESS \"User ruling 2026-10-08\" and \"G19b round\". Tests: `plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (G19b)…`, `scripts/tests/test_validate_empirica_activation.py::test_the_committed_skill_is_accepted`, ADR-0075 (`P/skills/empirica-preflight/scripts/preflight.py` `check_host_version`)."
     },
     {
       "id": "HX-ADM-02",
@@ -457,7 +458,7 @@
       "boundary": "HB-ADM",
       "title": "Claude reviewer derivation resolves, or the audit refuses",
       "control_mode_dependent": false,
-      "outcomes": "Claude: `alias-chosen` | `host-decides` (explicit subagent model) | `refused` (main family unobservable, or no distinct alias resolvable → `AuditProtocolError`, spawn denied). Environment of record: Bedrock, main `opus` (Opus 4.8 [1m]) → reviewer `sonnet` (Sonnet 5.5); the Haiku pin is reached only if the Sonnet pin is absent; main Sonnet 5.5 → `opus` (tests `EHB-MODEL-04`, `-05`, `-06`, S5-R4, no product change). Pi: model chosen by host settings order (canonical agent override, subagent default, main), refused if the effective reviewer identity equals the author's.",
+      "outcomes": "Claude: `alias-chosen` | `host-decides` (explicit subagent model) | `refused` (main family unobservable, or no distinct alias resolvable → `AuditProtocolError`, spawn denied). When the start's payload names the author, the readiness gate (ADR-0075) makes the same choice before the run exists and refuses the start where the spawn would be denied. Environment of record: Bedrock, main `opus` (Opus 4.8 [1m]) → reviewer `sonnet` (Sonnet 5.5); the Haiku pin is reached only if the Sonnet pin is absent; main Sonnet 5.5 → `opus` (tests `EHB-MODEL-04`, `-05`, `-06`, S5-R4, no product change). Pi: model chosen by host settings order (canonical agent override, subagent default, main), refused if the effective reviewer identity equals the author's.",
       "scenarios": [
         "EHB-ADM-06",
         "EHB-MODEL-02",
@@ -465,7 +466,7 @@
         "EHB-MODEL-05",
         "EHB-MODEL-06"
       ],
-      "sources": "ADR-60 \"Governance and invocation\"; `P/adapters/claude/lifecycle.py:252-272`; PROGRESS \"S5\" S5-R4; QREF claude.md (settings `env` must reach hooks)."
+      "sources": "ADR-60 \"Governance and invocation\"; `P/adapters/claude/lifecycle.py` (`_auditor_alias`); PROGRESS \"S5\" S5-R4; QREF claude.md (settings `env` must reach hooks); ADR-0075 (`check_auditor`)."
     },
     {
       "id": "HX-GOV-01",
@@ -902,6 +903,26 @@
       ],
       "ledger_rows": [
         "ev_route_unavailable"
+      ]
+    },
+    {
+      "id": "EHB-ACT-06",
+      "boundary": "HB-ACT",
+      "control_modes": [
+        "any"
+      ],
+      "setup": "Claude/Pi, no run, a machine that fails the empirica-preflight check",
+      "action": "`/empirica <goal>` typed by the human",
+      "expected": "C: block \"Empirica did not start: this machine is not ready (…)\", no StartRun. P: notify \"/empirica not started: …\", no StartRun, no handle, no kickoff; print/JSON exit 1. An empty goal keeps the core's refusal. No verdict, a timeout or a missing interpreter refuses too.",
+      "covered_by": [
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_a_failed_preflight_refuses_before_any_run_is_created",
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_no_verdict_a_timeout_or_a_missing_interpreter_refuses",
+        "plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (ADR-0075): /empirica creates no run on a machine the readiness gate refuses, in every mode",
+        "plugins/empirica/adapters/pi/test/readiness-gate.test.ts::no verdict, a malformed one, or a non-boolean ok refuses",
+        "plugins/empirica/tests/test_preflight_skill.py::test_without_a_record_the_gate_runs_every_check_records_and_refuses_on_a_failure"
+      ],
+      "ledger_rows": [
+        "machine_ready"
       ]
     },
     {

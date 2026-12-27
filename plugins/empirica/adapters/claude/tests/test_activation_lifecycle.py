@@ -44,9 +44,20 @@ _ENTRYPOINTS = {
 }
 
 
+def _ready_hook(hook: str) -> list[str]:
+    """Run the real hook file in a child whose machine passed preflight (``_preflight_gate`` answers ready).
+
+    The gate is the preflight skill's own subject (PreflightGateTests); these tests are about the lifecycle after it, on
+    a hermetic machine that has no spike sandbox to pass it with."""
+    program = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); "
+               "from adapters.claude import lifecycle; lifecycle._preflight_gate = lambda payload: None; "
+               "sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+    return [sys.executable, "-c", program, str(PLUGIN), str(HOOKS / hook)]
+
+
 def _run(hook: str, payload: dict, cwd: Path) -> tuple[int, str, str]:
     proc = subprocess.run(
-        [sys.executable, str(HOOKS / hook)],
+        _ready_hook(hook),
         input=json.dumps(payload), text=True, capture_output=True, cwd=str(cwd),
         env={"PYTHONPATH": str(PLUGIN), "PATH": "",
              "EMPIRICA_SANDBOX_HOME": str(ABSENT_SANDBOX_HOME)},
@@ -216,6 +227,10 @@ class HookNativeBehaviorTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.cwd = Path(self._tmp.name)
+        from adapters.claude import lifecycle
+        ready = patch.object(lifecycle, "_preflight_gate", return_value=None)  # the machine passed preflight
+        ready.start()
+        self.addCleanup(ready.stop)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -401,7 +416,7 @@ class IsolatedHookResolutionTests(unittest.TestCase):
                     "EMPIRICA_SANDBOX_HOME": str(ABSENT_SANDBOX_HOME),
                     "GIT_CEILING_DIRECTORIES": str(self.root)})
         env.update(overrides or {})
-        proc = subprocess.run([sys.executable, str(HOOKS / hook)], input=json.dumps(payload),
+        proc = subprocess.run(_ready_hook(hook), input=json.dumps(payload),
                               text=True, capture_output=True, cwd=cwd, env=env, timeout=30)
         return proc.returncode, proc.stdout, proc.stderr
 
@@ -537,6 +552,55 @@ class IsolatedHookResolutionTests(unittest.TestCase):
         self.assertEqual(self._run("spawn_gate.py", malformed[1], self.nongit)[0], 2)
         stop = self._event("", str(self.nongit), hook_event_name="Stop")
         self.assertEqual(self._run("convergence_gate.py", stop, self.nongit), (0, "", ""))
+
+
+class PreflightGateTests(unittest.TestCase):
+    """``/empirica`` runs the preflight skill's gate before StartRun and refuses on anything but a passing verdict."""
+
+    def _start(self, gate_result):
+        from adapters.claude import lifecycle
+        payload = _payload(command_name="empirica:empirica", command_args="prove X")
+        output = io.StringIO()
+        with patch.object(lifecycle, "_payload", return_value=payload), \
+             patch.object(lifecycle, "_preflight_gate", return_value=gate_result), \
+             patch.object(lifecycle, "dispatch_start_run") as start, redirect_stdout(output):
+            self.assertEqual(lifecycle.run_start_main(), 0)
+        return start, output.getvalue()
+
+    def test_a_failed_preflight_refuses_before_any_run_is_created(self) -> None:
+        start, out = self._start("this machine is not ready (spikes: x). Run /empirica:empirica-preflight for the fixes.")
+        start.assert_not_called()
+        value = json.loads(out)
+        self.assertEqual(value["decision"], "block")
+        self.assertIn("Run /empirica:empirica-preflight", value["reason"])
+
+    def _verdict(self, *, stdout: str = "", raises: BaseException | None = None):
+        from adapters.claude import lifecycle
+        completed = subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+        runner = patch.object(lifecycle.subprocess, "run", side_effect=raises) if raises else \
+            patch.object(lifecycle.subprocess, "run", return_value=completed)
+        with runner as run:
+            reason = lifecycle._preflight_gate({"cwd": "."})
+        return reason, run
+
+    def test_the_gate_passes_only_on_an_ok_verdict(self) -> None:
+        reason, run = self._verdict(stdout=json.dumps({"ok": True, "failed": [], "warnings": []}) + "\n")
+        self.assertIsNone(reason)
+        command = run.call_args.args[0]
+        self.assertEqual(command[1:5], [str(PLUGIN / "skills/empirica-preflight/scripts/preflight.py"), "--gate", "--host", "claude"])
+
+    def test_the_gate_names_the_failed_checks(self) -> None:
+        failed = {"ok": False, "failed": [{"id": "spikes:docker-isolated-v1", "detail": "Docker did not answer"}]}
+        reason, _ = self._verdict(stdout=json.dumps(failed))
+        self.assertIn("spikes:docker-isolated-v1: Docker did not answer", reason)
+        self.assertIn("/empirica:empirica-preflight", reason)
+
+    def test_no_verdict_a_timeout_or_a_missing_interpreter_refuses(self) -> None:
+        for stdout in ("", "not json", json.dumps({"ok": "yes"}), json.dumps([True])):
+            with self.subTest(stdout=stdout):
+                self.assertIn("gave no verdict", self._verdict(stdout=stdout)[0])
+        self.assertIn("did not finish", self._verdict(raises=subprocess.TimeoutExpired("x", 1))[0])
+        self.assertIn("could not run", self._verdict(raises=OSError("no python"))[0])
 
 
 class TransportProfileTests(unittest.TestCase):
