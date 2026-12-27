@@ -50,6 +50,7 @@ StyleDictionary.registerFormat({
       Object.entries(SCALES).map(([g, ns]) => decls(scale(g), `${ns}-`)).join("\n"),
       "  --font-sans: var(--ev-font-sans);",
       "  --font-mono: var(--ev-font-mono);",
+      "  --font-prose: var(--ev-font-prose);",
       "}",
       "",
     ].join("\n");

@@ -455,17 +455,16 @@ const INVARIANTS = `(() => {
   // one line: the crumbs and a row's time never wrap (a second line would be clipped by the bar or the row)
   const line = (e) => { const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight); return Number.isFinite(lh) ? lh : 1.6 * parseFloat(cs.fontSize); };
   for (const e of [...document.querySelectorAll("[data-crumbs] > *, [data-time]")].filter(seen)) if (e.getClientRects().length > 1 || box(e).height > 1.5 * line(e)) clipped.push(\`wrapped: \${e.outerHTML.slice(0, 80)}\`);
-  // alignment: in a list every row's glyph, goal, project and time share their edges, a row's parts one middle line, and
-  // the chips of one bar one line
+  // alignment: in a list every row's goal, standing (its second line's lead) and time share their edges, each line of a row
+  // its parts' one middle line, and the chips of one bar one line
   const ragged = [], edge = (name, els, side) => { const xs = [...new Set(els.filter(seen).map((e) => Math.round(box(e)[side])))]; if (xs.length > 1) ragged.push(\`\${name} \${side}: \${xs.join(",")}\`); };
   for (const list of document.querySelectorAll("[data-rows]")) {
     const rows = [...list.querySelectorAll("a.ev-row")].filter(seen);
     edge("rows", rows, "left"); edge("rows", rows, "right");
-    edge("glyphs", rows.map((r) => r.firstElementChild), "left");
     edge("goals", rows.map((r) => r.querySelector("[data-goal]")), "left");
-    edge("projects", rows.map((r) => r.querySelector("[data-project]")), "left");
-    edge("times", rows.map((r) => r.lastElementChild), "right");
-    for (const r of rows) { const mids = [...new Set([...r.children].filter(seen).map((c) => Math.round(box(c).top + box(c).height / 2)))]; if (Math.max(...mids) - Math.min(...mids) > 1) ragged.push(\`row \${r.dataset.run} middles: \${mids.join(",")}\`); }
+    edge("standings", rows.map((r) => r.querySelector("[data-facts]")?.firstElementChild), "left");
+    edge("times", rows.map((r) => r.querySelector("[data-time]")), "right");
+    for (const r of rows) for (const ln of r.children) { const mids = [...new Set([...ln.children].filter(seen).map((c) => Math.round(box(c).top + box(c).height / 2)))]; if (mids.length && Math.max(...mids) - Math.min(...mids) > 1) ragged.push(\`row \${r.dataset.run} middles: \${mids.join(",")}\`); }
   }
   for (const bar of document.querySelectorAll("[data-bottom], [data-top]")) {
     const mids = [...new Set([...bar.querySelectorAll(":scope > *, :scope > div > *")].filter(seen).map((c) => Math.round(box(c).top + box(c).height / 2)))];

@@ -59,6 +59,7 @@
   --spacing-l: 1.25rem;
   --spacing-xl: 1.75rem;
   --spacing-2xl: 2.5rem;
+  --spacing-row: 3.25rem;
   --text-3xs: 0.5625rem;
   --text-2xs: 0.59375rem;
   --text-map: 0.625rem;
@@ -94,4 +95,5 @@
   --leading-relaxed: 1.65;
   --font-sans: var(--ev-font-sans);
   --font-mono: var(--ev-font-mono);
+  --font-prose: var(--ev-font-prose);
 }

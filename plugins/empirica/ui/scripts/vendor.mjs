@@ -36,7 +36,7 @@ files.push("vendor/lucide/sprite.svg");
 put(`node_modules/idiomorph/${spec.idiomorph.module}`, "vendor/idiomorph/idiomorph.esm.js");
 put("node_modules/idiomorph/LICENSE", "vendor/idiomorph/LICENSE");
 // The other vendored packages' licence texts, copied from the pinned packages (OFL 1.1, MIT, ISC), so a re-vendor keeps them.
-put("node_modules/@fontsource/ibm-plex-mono/LICENSE", "vendor/fonts/LICENSE");
+for (const [pkg, name] of Object.entries(spec.font_licences)) put(`node_modules/${pkg}/LICENSE`, `vendor/fonts/${name}`);
 put("node_modules/basecoat-css/LICENSE.md", "vendor/basecoat/LICENSE");
 put("node_modules/lucide-static/LICENSE", "vendor/lucide/LICENSE");
 

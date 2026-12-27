@@ -174,7 +174,7 @@ function claimHtml(n, parent, ctx, byId) {
   return `<li class="border-t border-border first:border-t-0" data-claim-row="${esc(c.id)}" ${parent ? `data-parent="${esc(parent)}"` : ""}>
       <details ${open ? "open" : ""}>
         <summary class="flex cursor-pointer flex-wrap items-center gap-x-xs gap-y-3xs rounded-m px-xs py-2xs text-left hover:bg-muted" data-claim="${esc(c.id)}" data-href="${esc(href({ claim: open ? null : c.id }))}" ${open ? 'aria-current="true"' : ""}>
-          <span class="min-w-0 flex-1 text-s font-medium">${esc(clip(c.text, 160))}</span>
+          <span class="min-w-0 flex-1 font-prose text-m">${esc(clip(c.text, 160))}</span>
           <ev-copy text="${esc(c.id)}" label="fact.claim_id" quiet=""></ev-copy>
           <span class="text-xs text-muted-foreground">${t(c.gating ? "scope.required" : "scope.deferred")}</span>${chip("claim", c.state)}${c.assurance === "not_approved" ? "" : chip("assurance", c.assurance)}
         </summary>
@@ -226,7 +226,7 @@ export function droppedHtml(dropped, now) {
   if (!dropped.length) return `<p class="text-s text-muted-foreground">${t("dropped.none")}</p>`;
   return list(dropped.map((d) => `<span class="flex flex-col gap-3xs" data-dropped="${esc(d.claim)}">
     <span class="flex flex-wrap items-center gap-xs">${chip("why", d.why)}<span class="text-xs text-muted-foreground">${joined(t(`kind.${d.kind}`), d.removed ? t("dropped.regraph") : "", ago(d.at, now))}</span></span>
-    <span class="text-s">${esc(clip(d.text, 200))}</span>
+    <span class="font-prose text-m">${esc(clip(d.text, 200))}</span>
     ${d.source ? `<span class="text-xs text-muted-foreground">${t("dropped.source")}</span><ev-copy text="${esc(d.source)}" quiet=""></ev-copy>` : ""}
     ${d.citation ? `<span class="text-xs text-muted-foreground">${esc(d.citation)}</span>` : ""}
     ${d.command ? identifierChip(d.command) : ""}

@@ -52,6 +52,7 @@
   --island-8: #6a6a6a;
   --ev-font-sans: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --ev-font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --ev-font-prose: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--ev-font-sans);  /* overrides Basecoat's Geist default */
   --font-mono: var(--ev-font-mono);
   --duration-fast: 120ms;

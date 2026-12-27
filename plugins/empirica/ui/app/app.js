@@ -138,7 +138,7 @@ const sheets = new Sheets({ client, retries: catalogue.retries, base: catalogue.
   hidden: () => document.hidden, onChange: () => paintSheet() });
 const NOTICE = { missing: "detail.missing", offline: "detail.offline", error: "detail.error", invalid: "detail.invalid" };
 
-const rowCtx = () => ({ href: (id) => linkTo({ run: id, claim: null }), now: now(), open: place.run, here: here });
+const rowCtx = () => ({ href: (id) => linkTo({ run: id, claim: null }), now: now(), open: place.run, here: here, inProject: place.view === "work" && !place.q && Boolean(place.filters.project) });
 let here = null;  // the row the keyboard is on
 
 /** The filters in force as chips, each a link that removes it. */
