@@ -218,15 +218,17 @@ def materialize_generic_staging(
                 os.fsync(fd)
                 info = os.fstat(fd)
                 directories.append(StagedDirectory(prefix, info.st_dev, info.st_ino))
-            os.fchmod(build_fd, 0o555)
-            os.fsync(build_fd)
-            root_info = os.fstat(build_fd)
         finally:
             for prefix, fd in tuple(opened.items()):
                 if prefix:
                     os.close(fd)
+        # The root is renamed while still 0700 and sealed after: macOS 15 refuses to rename a directory its owner
+        # cannot write (EACCES), even within one parent. Cleanup accepts a 0700 root, so a failure here leaves none.
         os.rename(temporary, operation_id, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
         os.fsync(parent_fd)
+        os.fchmod(build_fd, 0o555)
+        os.fsync(build_fd)
+        root_info = os.fstat(build_fd)
         root = store.staging / operation_id
         manifest = GenericStagingManifest(
             operation_id, staging_token, plan.digest, snapshot.snapshot_digest, root,

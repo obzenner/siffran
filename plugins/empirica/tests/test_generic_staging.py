@@ -63,6 +63,22 @@ class GenericStagingTests(unittest.TestCase):
             self.store, plan, capture, manifest), manifest.root)
         self.assertFalse((self.store.staging / ("." + self.op.operation_id + ".tmp")).exists())
 
+    def test_the_root_is_renamed_while_its_owner_can_write_it(self):
+        """macOS 15 refuses to rename a directory its owner cannot write (EACCES), so the root is sealed after."""
+        from unittest import mock
+        rename, modes = os.rename, []
+
+        def recording(source, target, *, src_dir_fd, dst_dir_fd):
+            modes.append(stat.S_IMODE(os.stat(source, dir_fd=src_dir_fd).st_mode))
+            rename(source, target, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+
+        with mock.patch.object(staging.os, "rename", recording):
+            plan, capture, manifest = self.materialize((("src/a.py", b"a"),))
+        self.assertEqual(modes, [0o700])
+        self.assertEqual(stat.S_IMODE(manifest.root.stat().st_mode), 0o555)
+        self.assertEqual(staging.revalidate_generic_staging(
+            self.store, plan, capture, manifest), manifest.root)
+
     def test_empty_capture_still_publishes_one_empty_inputs_root(self):
         plan, capture, manifest = self.materialize(())
         self.assertTrue(manifest.root.is_dir())
