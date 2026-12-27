@@ -719,8 +719,8 @@ empirica-preflight-check: ## Test the empirica-preflight script hermetically: re
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(PLUGINS_DIR)/empirica/tests/test_preflight_skill.py
 
 .PHONY: empirica-preflight
-empirica-preflight: ## Check that this machine can run Empirica, spikes included, on the python3 hooks use (PI=1 for Pi; writes only its record)
-	@PATH='$(HOST_PATH)' python3 $(PLUGINS_DIR)/empirica/skills/empirica-preflight/scripts/preflight.py --host $(if $(PI),pi,claude) $(ARGS)
+empirica-preflight: ## Check that this machine can run Empirica, spikes included, on the python3 hooks use (PI_HOST=1 for Pi; writes only its record)
+	@PATH='$(HOST_PATH)' python3 $(PLUGINS_DIR)/empirica/skills/empirica-preflight/scripts/preflight.py --host $(if $(PI_HOST),pi,claude) $(ARGS)
 
 # Dogfooding (see docs/packages.md "Scope and Deduplication" in pi): the committed .pi/settings.json
 # adds this checkout as a project-local package and applies autoload:false DELTAs that exclude the

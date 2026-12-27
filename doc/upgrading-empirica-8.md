@@ -49,7 +49,7 @@ installation applies to runs started after it.
 
 `/empirica` runs the `empirica-preflight` skill's check before it starts. It refuses on any `FAIL` and names the failed
 checks. Run the skill yourself to see all of them with their fixes: `/empirica:empirica-preflight` on Claude,
-`/skill:empirica-preflight` on Pi, or `make empirica-preflight` (`PI=1` for Pi) in a checkout. It checks:
+`/skill:empirica-preflight` on Pi, or `make empirica-preflight` (`PI_HOST=1` for Pi) in a checkout. It checks:
 - the Python floor and the runtime;
 - the host version;
 - on Claude, the MCP server; on Pi, Node 22.6;
