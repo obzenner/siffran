@@ -1,0 +1,158 @@
+name: PR checks
+
+# The fast contributor gate on GitHub-hosted runners, driven through make like everything else here
+# (doc/testing.md, "Continuous integration"). The first job names the extra jobs a change needs
+# (`make ci-paths`, failing closed); the Linux amd64 gate always runs; `ci-ok` is the one result to
+# require in branch protection.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  code_paths:
+    name: select jobs from the changed paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      platforms: ${{ steps.select.outputs.platforms }}
+      pi: ${{ steps.select.outputs.pi }}
+      ui: ${{ steps.select.outputs.ui }}
+      docker: ${{ steps.select.outputs.docker }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull_request checkout is the merge commit; its first parent is the base, so two commits are enough.
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Classify changed paths
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            # --no-renames keeps both sides of a move, so a path moved out of the code still selects its jobs.
+            git diff --name-only --no-renames HEAD^1 HEAD | make --no-print-directory ci-paths | tee -a "$GITHUB_OUTPUT"
+          else
+            make --no-print-directory ci-paths ALL=1 | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  python:
+    name: make check-ci (${{ matrix.runner }})
+    needs: code_paths
+    strategy:
+      fail-fast: false
+      matrix:
+        # amd64 always; arm64 and macOS when the change can differ by platform (make ci-paths: platforms).
+        runner: ${{ fromJSON(needs.code_paths.outputs.platforms == 'true' && '["ubuntu-24.04","ubuntu-24.04-arm","macos-15"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the dev environment
+        uses: ./.github/actions/setup-dev
+
+      # static (lint, manifests, docs, ADRs, contracts, the runtime at the Python floor, ...), core,
+      # evidence, observer and claude, in parallel through scripts/run_suites.py.
+      - name: make check-ci
+        run: make check-ci
+
+  pi:
+    name: make check-pi
+    needs: code_paths
+    if: needs.code_paths.outputs.pi == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the dev environment
+        uses: ./.github/actions/setup-dev
+        with:
+          floor: 'false'
+
+      - name: Set up Node (.node-version)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: make node_modules
+        run: make node_modules
+
+      - name: make check-pi
+        run: make check-pi
+
+  ui:
+    name: make check-ui
+    needs: code_paths
+    if: needs.code_paths.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node (.node-version)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: plugins/empirica/ui/package-lock.json
+
+      - name: make ui-install
+        run: make ui-install
+
+      - name: make check-ui
+        run: make check-ui
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [code_paths, python, pi, ui]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every selected job to pass and every other to be skipped
+        env:
+          CODE_PATHS: ${{ needs.code_paths.result }}
+          PYTHON: ${{ needs.python.result }}
+          PI: ${{ needs.pi.result }}
+          PI_SELECTED: ${{ needs.code_paths.outputs.pi }}
+          UI: ${{ needs.ui.result }}
+          UI_SELECTED: ${{ needs.code_paths.outputs.ui }}
+        run: |
+          set -euo pipefail
+          status=0
+          expect() { # name result selected
+            if [ "$3" = true ] && [ "$2" != success ]; then echo "::error::$1 was selected and ended $2"; status=1;
+            elif [ "$3" != true ] && [ "$2" != skipped ]; then echo "::error::$1 was not selected but ended $2"; status=1;
+            else echo "$1: $2"; fi
+          }
+          expect code_paths "$CODE_PATHS" true
+          expect python "$PYTHON" true
+          expect pi "$PI" "$PI_SELECTED"
+          expect ui "$UI" "$UI_SELECTED"
+          exit "$status"

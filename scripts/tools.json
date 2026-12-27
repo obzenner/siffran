@@ -1,0 +1,12 @@
+{
+  "adrs": {
+    "version": "0.15.0",
+    "url": "https://github.com/joshrotenberg/adrs/releases/download/v{version}/{asset}",
+    "assets": {
+      "darwin-arm64": {"asset": "adrs-aarch64-apple-darwin.tar.xz", "sha256": "6e5fab5b3fac1eaa8e901b22c97dd4f0c5b33b59af4195fda33c7637cf147e00"},
+      "darwin-x86_64": {"asset": "adrs-x86_64-apple-darwin.tar.xz", "sha256": "be8ad141e7d7a8c588ed3de413fe5b428df80d8ba05120c973f158f95773b517"},
+      "linux-arm64": {"asset": "adrs-aarch64-unknown-linux-gnu.tar.xz", "sha256": "addaaa64b79fae6275920afe2a79795be93ced8fd29975cc4cd10dfa1fd25151"},
+      "linux-x86_64": {"asset": "adrs-x86_64-unknown-linux-gnu.tar.xz", "sha256": "30bba3dbe8bc1c4de712d948f3f0f90cf16ec3506103714c0a53505133ae415c"}
+    }
+  }
+}

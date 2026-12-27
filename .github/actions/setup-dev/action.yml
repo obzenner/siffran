@@ -1,0 +1,32 @@
+name: Set up the dev environment
+description: >-
+  uv (pinned), then `make dev-install` (uv sync --locked into .venv on the uv-managed Python that .python-version
+  names, then `make tools-install`: the pinned, digest-checked adrs into .cache/tools/bin) and, when asked,
+  `make floor-python-install` (the Python at the runtime floor for empirica-runtime-check). The Makefile is the only
+  definition of each step; this action only orders them.
+
+inputs:
+  floor:
+    description: Also install the Python at the runtime floor (the static suite's empirica-runtime-check needs it)
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: '0.14.0'
+        enable-cache: true
+        cache-dependency-glob: uv.lock
+        cache-python: true
+
+    - name: make dev-install
+      shell: bash
+      run: make dev-install
+
+    - name: make floor-python-install
+      if: inputs.floor == 'true'
+      shell: bash
+      run: make floor-python-install
