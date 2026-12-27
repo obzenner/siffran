@@ -116,12 +116,11 @@ test("a row is one link to its run, its standing in words first on its second li
   }), RUNS);
 });
 
-test("a window is its rows between two spacers, in order", () => {
+test("a window is its rows in order, nothing between and no spacer items (the rows not drawn are the list's padding)", () => {
   fc.assert(fc.property(fc.uniqueArray(line, { selector: (r) => r.id, maxLength: 8 }), (rs) => {
     const html = windowHtml(rs, ctx());
-    assert.ok(html.startsWith(`<ul class="flex flex-col" data-rows><li aria-hidden="true" data-before></li>`) && html.endsWith(`<li aria-hidden="true" data-after></li></ul>`));
     assert.deepEqual([...html.matchAll(/data-id="([0-9a-f]{12})"/g)].map((m) => m[1]), rs.map((r) => r.id));
-    assert.equal(html, `<ul class="flex flex-col" data-rows><li aria-hidden="true" data-before></li>${rs.map((r) => rowHtml(r, ctx())).join("")}<li aria-hidden="true" data-after></li></ul>`, "each row exactly, nothing between");
+    assert.equal(html, `<ul class="flex flex-col" data-rows>${rs.map((r) => rowHtml(r, ctx())).join("")}</ul>`, "each row exactly, nothing between");
   }), RUNS);
 });
 

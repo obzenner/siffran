@@ -219,6 +219,19 @@ test("ev-sheet says it is loading, or why the sheet is not here, and then shows 
   assert.equal(el.querySelectorAll("[data-claim]").length > 0, (s.row.claims ?? []).length > 0);
 });
 
+test("ev-work: a row is never left with the window's offset as its own height, wherever the list is scrolled (rows drawn over each other)", () => {
+  const many = Array.from({ length: 400 }, (_, i) => ({ ...line(rows[i % rows.length]), key: `k${i}`, id: `r${i}` }));
+  const walk = { rows: many, total: 400, next: null, loading: false, failure: null, unsearched: 0 };
+  const el = mount("ev-work", { walk, chips: [], ctx: { href: (id) => `?run=${id}`, now: 0, open: null, here: null }, empty: "list.empty.filter" });
+  for (const index of [120, 300, 399, 13, 0, 250, 0]) {
+    const box = el.querySelector("[data-scroll]");
+    box.scrollTop = index * 30;
+    el.reveal(index);
+    const styled = [...el.querySelectorAll("[data-row]")].filter((r) => r.getAttribute("style"));
+    assert.deepEqual(styled.map((r) => [r.dataset.id, r.getAttribute("style")]), [], `scrolled to ${index}: a row carries an inline style`);
+  }
+});
+
 test("ev-work draws a window of rows, counts them, says what it waits for, and reveals a row", () => {
   const many = Array.from({ length: 120 }, (_, i) => ({ ...line(rows[i % rows.length]), key: `k${i}`, id: `r${i}` }));
   const walk = { rows: many, total: 400, next: "c", loading: false, failure: null, unsearched: 2 };
@@ -227,7 +240,7 @@ test("ev-work draws a window of rows, counts them, says what it waits for, and r
   const el = mount("ev-work", { walk, chips, ctx, empty: "list.empty.filter" });
   const { start, end } = windowFor({ top: 0, view: 300, rowHeight: 30, count: many.length, overscan: catalogue.overscan, max: catalogue.max_rows });
   assert.deepEqual([...el.querySelectorAll("[data-row]")].map((r) => r.dataset.id), many.slice(start, end).map((r) => r.id));
-  assert.equal(el.querySelector("[data-after]").style.height, `${(many.length - end) * 30}px`);
+  assert.equal(el.querySelector("[data-rows]").style.paddingBottom, `${(many.length - end) * 30}px`);
   assert.equal(el.querySelector("h1").textContent, plain("work.count", { n: "400" }));
   assert.equal(el.querySelector("[data-chip]").getAttribute("href"), "?a");
   assert.ok(text(el.querySelector("[data-foot]")).startsWith(plain("work.more", { shown: "120", total: "400" })));

@@ -42,6 +42,7 @@ export function rowHtml(r, ctx) {
   </li>`;
 }
 
-/** The rows of a list as the window shows them, between two spacers that stand for the rows not drawn (their heights are
- * set by the caller: it measures a row). */
-export const windowHtml = (rows, ctx) => `<ul class="flex flex-col" data-rows><li aria-hidden="true" data-before></li>${rows.map((r) => rowHtml(r, ctx)).join("")}<li aria-hidden="true" data-after></li></ul>`;
+/** The rows of a list as the window shows them. The rows not drawn are the list's own padding above and below (set by the
+ * caller, which measures a row), never spacer items: a morph may hand any item of the list to a row, and a spacer's
+ * height would go with it (rows drawn over each other). */
+export const windowHtml = (rows, ctx) => `<ul class="flex flex-col" data-rows>${rows.map((r) => rowHtml(r, ctx)).join("")}</ul>`;
