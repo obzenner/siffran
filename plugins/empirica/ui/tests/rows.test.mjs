@@ -132,7 +132,7 @@ test("the claims meter is the core's two counts: one square per claim, the appro
     if (r.progress === null) { assert.equal(meter, ""); return; }
     const { required, approved } = r.progress;
     if (!required) { assert.match(meter, new RegExp(t("row.claims.none"))); return; }
-    const filled = (meter.match(/bg-tone-positive/g) ?? []).length, empty = (meter.match(/border border-muted-foreground/g) ?? []).length;
+    const filled = (meter.match(/bg-tone-positive-mark/g) ?? []).length, empty = (meter.match(/border border-muted-foreground/g) ?? []).length;
     if (required <= catalogue.row_meter_max) assert.deepEqual([filled, empty], [approved, required - approved]);
     else assert.equal(filled + empty, 0, "past the cap, words only");
     assert.ok(meter.includes(`<span>${t(required === 1 ? "row.claims.one" : "row.claims", { n: approved.toLocaleString(), total: required.toLocaleString() })}</span>`));

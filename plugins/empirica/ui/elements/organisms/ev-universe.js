@@ -139,7 +139,7 @@ class EvUniverse extends EvElement {
   #palette() {
     if (this.#colours) return this.#colours;
     const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
-    const tones = Object.fromEntries(catalogue.tones.map((k) => [k, v(`--tone-${k}`)]));
+    const tones = Object.fromEntries(catalogue.tones.map((k) => [k, v(`--tone-${k}-mark`)]));  // marks are graphics: the 3:1 mark, not the text tone
     const hues = Array.from({ length: G.island_hues }, (_, k) => v(`--island-${k + 1}`));
     this.#colours = { tones, hues, ring: v("--ring"), bg: v("--background") };
     return this.#colours;

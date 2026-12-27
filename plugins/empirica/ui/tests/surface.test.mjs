@@ -1,6 +1,6 @@
 // The run sheet's own surface and the quiet Copy's hiding, declared once (PR 17 §4, review 17-1). These pin the
 // declarations the two follow-ups named: the sheet pane sits on the semantic `sheet` token - one step below the page
-// in light (neutral.100 #f5f5f5), the page's own floor with the cards elevated above it in dark (neutral.950) - so the
+// in light (Latte crust below base), below the page with the cards elevated above it in dark (Mocha mantle) - so the
 // section cards (bg-card) stand out from the sheet in both schemes, and `identifier` chips' pair holds on it because
 // the contrast check names `sheet` among its surfaces; and a quiet Copy, until hover or focus, takes no space at all
 // (out of flow, untouchable, invisible) so an audit finding's sentence reads as a sentence, no blank gap after the

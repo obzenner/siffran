@@ -275,7 +275,7 @@ const view = (keyOpen = false, card = false) => ({ w: W, h: H, inset: viewInset(
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 const arcs = () => drawn.filter((c) => c[0] === "arc");
 const hasArc = (sx, sy, r) => arcs().some((c) => near(c[1], sx) && near(c[2], sy) && near(c[3], r) && c[4] === 0 && near(c[5], TURN));
-const tone = (s) => colours.get(`--tone-${stateOf("standing", s).tone}`);
+const tone = (s) => colours.get(`--tone-${stateOf("standing", s).tone}-mark`);  // a mark is a graphic: the tone's 3:1 mark
 function universe(p, extra) { const el = mount("ev-universe", udata(p, extra)); flush(); return el; }
 
 test("ev-universe at store zoom draws each island's shore and each mark where geometry puts them, in its standing's colour", () => {

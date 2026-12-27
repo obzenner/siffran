@@ -191,7 +191,7 @@ SHA-256 in `vendor/VERSIONS`) and `dist/` is committed, so the UI runs offline w
 The palette is Catppuccin (V3): Latte for light, Mocha for dark, a soft pastel set chosen to move away from the old
 yellow-green cast; "Needs a human" is pink, a caution is yellow, so neither reads as the other or as a failure. Latte's
 accents are darkened in OKLCH lightness only (hue and chroma kept) until they read; each moved value names its original
-in its `$description`. A graphic fill (a calendar cell, a project bar, a claims square) takes the tone's `mark`, fitted to
+in its `$description`. A graphic fill (a calendar cell, a project bar, a claims square, a Universe mark and its caught dot) takes the tone's `mark`, fitted to
 3:1 (WCAG 1.4.11) instead of text's 4.5:1, so in Latte it is softer than the tone's words; in Mocha it is the tone. Colour pairs are checked for contrast in both schemes (`make ui-contrast`).
 The type is readable before it is dense (V3, which reverses V2's thin, small type): IBM Plex Mono Regular (400) for the
 body and IBM Plex Sans (400, `font-prose`) for the sentences a person reads (never in the Universe, whose label widths

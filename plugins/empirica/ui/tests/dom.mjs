@@ -38,7 +38,7 @@ export function install({ catalogue, size = { w: 1440, h: 900 }, row = 30, view 
   const hex = (n) => `#${n.toString(16).padStart(6, "0")}`;
   let n = 0x100;
   const set = (name) => { const c = hex(n += 0x10); colours.set(name, c); root.setProperty(name, c); };
-  for (const k of catalogue.tones) set(`--tone-${k}`);
+  for (const k of catalogue.tones) { set(`--tone-${k}`); set(`--tone-${k}-mark`); }
   for (let k = 1; k <= catalogue.universe.island_hues; k++) set(`--island-${k}`);
   set("--ring"); set("--background");
   root.setProperty("--duration-fly", "200ms"); root.setProperty("--duration-pulse", "1000ms"); root.setProperty("--duration-ring", "1000ms");
