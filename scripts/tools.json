@@ -8,5 +8,15 @@
       "linux-arm64": {"asset": "adrs-aarch64-unknown-linux-gnu.tar.xz", "sha256": "addaaa64b79fae6275920afe2a79795be93ced8fd29975cc4cd10dfa1fd25151"},
       "linux-x86_64": {"asset": "adrs-x86_64-unknown-linux-gnu.tar.xz", "sha256": "30bba3dbe8bc1c4de712d948f3f0f90cf16ec3506103714c0a53505133ae415c"}
     }
+  },
+  "actionlint": {
+    "version": "1.7.12",
+    "url": "https://github.com/rhysd/actionlint/releases/download/v{version}/{asset}",
+    "assets": {
+      "darwin-arm64": {"asset": "actionlint_1.7.12_darwin_arm64.tar.gz", "sha256": "aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f"},
+      "darwin-x86_64": {"asset": "actionlint_1.7.12_darwin_amd64.tar.gz", "sha256": "5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644"},
+      "linux-arm64": {"asset": "actionlint_1.7.12_linux_arm64.tar.gz", "sha256": "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"},
+      "linux-x86_64": {"asset": "actionlint_1.7.12_linux_amd64.tar.gz", "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"}
+    }
   }
 }

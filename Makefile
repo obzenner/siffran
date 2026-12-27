@@ -92,7 +92,7 @@ DEV_PYTHON := $(VENV)/bin/python
 # Makefile, so on a fresh clone run `make dev-install` on its own before the checks, not in the same invocation.
 # PYTHON is the absolute path, not `python3`: GNU Make 3.81 runs a recipe line without shell metacharacters by exec,
 # and that lookup uses make's own PATH, not the exported one, so a bare `python3` there would miss .venv.
-# The pinned command-line tools (`make tools-install`: adrs, from scripts/tools.json, digest-checked) come next on the
+# The pinned command-line tools (`make tools-install`: adrs and actionlint, from scripts/tools.json, digest-checked) come next on the
 # recipes' PATH once installed, so a check runs the pinned version rather than whatever the system has.
 TOOLS_BIN := $(CURDIR)/.cache/tools/bin
 ifneq ($(wildcard $(TOOLS_BIN)),)
@@ -175,7 +175,7 @@ check-ci: ## Fast contributor gate except Pi and UI (PI_CHECKS=1 includes them),
 	@$(call RUN_SUITES,$(CI_SUITES))
 	@printf '\n$(BOLD)CI checks passed.$(RESET)\n'
 
-check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check ci-unit-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor, CI path selection and pinned tools
+check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check ci-unit-check workflow-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor, CI path selection, pinned tools and the workflows
 	@printf '$(BOLD)==> static suite ok$(RESET)\n'
 
 check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check empirica-preflight-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
@@ -464,7 +464,7 @@ dev-install: ## Install the dev Python (.python-version, uv-managed) and the loc
 	@touch $(VENV)/installed
 	@$(MAKE) --no-print-directory tools-install
 
-tools-install: ## Install the pinned command-line tools the static checks run (scripts/tools.json: adrs; one version and SHA-256 per platform, checked before extraction) into the gitignored .cache/tools/bin, first on every recipe's PATH from then on; fetches with curl, a second run fetches nothing
+tools-install: ## Install the pinned command-line tools the static checks run (scripts/tools.json: adrs, actionlint; one version and SHA-256 per platform, checked before extraction) into the gitignored .cache/tools/bin, first on every recipe's PATH from then on; fetches with curl, a second run fetches nothing
 	@printf '$(BOLD)==> pinned command-line tools into .cache/tools/bin$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/install_tools.py
 
@@ -628,14 +628,26 @@ lifecycle-gates-unit-check: ## Test through make that lint and adr-check fail wi
 
 # GitHub Actions (.github/workflows, doc/testing.md "Continuous integration"). The PR workflow's first job pipes the
 # changed paths into ci-paths and appends its output to $GITHUB_OUTPUT, so stdout carries only the job lines.
-.PHONY: ci-paths ci-unit-check
+.PHONY: ci-paths ci-unit-check workflow-check
 ci-paths: ## Name the extra CI jobs a change needs (platforms, pi, ui, docker): changed paths on stdin, one `job=true|false` line each; an unknown path fails closed to the code jobs, no paths (or ALL=1) to every job
 	@$(PYTHON) $(SCRIPTS)/ci_paths.py $(if $(ALL),--all)
 
-ci-unit-check: ## Test the CI path classifier (fail-closed rules, the exact make ci-paths output) and the pinned tool installer (digest before extraction, closed manifest; no network)
+ci-unit-check: ## Test the CI path classifier (fail-closed rules, the exact make ci-paths output), the pinned tool installer (digest before extraction, closed manifest; no network) and the workflow validator (each rule against a seeded tree)
 	@printf '$(BOLD)==> CI paths and pinned tools$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/tests/test_ci_paths.py
 	@$(PYTHON) $(SCRIPTS)/tests/test_install_tools.py
+	@$(PYTHON) $(SCRIPTS)/tests/test_check_workflows.py
+
+workflow-check: ## Check .github: scripts/check_workflows.py (remote actions pinned to a commit, every `make` target and .github/scripts file a step runs exists, permissions and job time limits declared), then actionlint (pinned, make tools-install; shellcheck and pyflakes off, so the verdict does not depend on what else is installed; fails when actionlint is missing unless EMPIRICA_ALLOW_SKIP=1)
+	@printf '$(BOLD)==> workflows$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/check_workflows.py
+	@if command -v actionlint >/dev/null 2>&1; then \
+		actionlint -shellcheck= -pyflakes=; \
+	elif [ "$${EMPIRICA_ALLOW_SKIP:-}" = 1 ]; then \
+		printf '$(DIM)note: actionlint not installed — workflow lint explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
+	else \
+		printf 'error: actionlint not installed (run make tools-install, or set EMPIRICA_ALLOW_SKIP=1 to skip the workflow lint explicitly)\n' >&2; exit 1; \
+	fi
 
 ## --- Qualify
 
