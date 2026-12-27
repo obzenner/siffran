@@ -50,7 +50,7 @@ AUTHOR_GUIDANCE = {
     "audit.failed": "Address every finding listed under `Audit:`, then retry within the audit ceiling (normally once) with the launch on the run view's `next:` line; stop if it fails again.",
     "audit.stale": "The graph or evidence changed after the audit: launch a fresh audit of the current scope with the launch on the run view's `next:` line.",
     "audit.same_model": "The auditor matched a covered producer's model: launch an auditor from a different model (the launch is on the run view's `next:` line), or accept the residual.",
-    "audit.auditor_excluded": "The reservation was refused before any spawn: the auditor would run on a model that produced covered evidence or is authoring it. Choose an auditor of another model (an override, or `enabledModels` on Pi) and launch again.",
+    "audit.auditor_excluded": "The reservation was refused before any spawn: the auditor would run on a model that produced covered evidence or is authoring it. Ask the operator for an auditor of another model, then launch again exactly as the run view prints it. The launch call takes no model: on Claude the operator restarts Claude Code with `CLAUDE_CODE_SUBAGENT_MODEL` set; on Pi they set `enabledModels`.",
     "audit.independence_unverified": "The host could not verify auditor independence: relaunch under a distinct observed model, or accept the residual.",
     "child.terminal": "A child ended in a terminal state: retry within the ceiling (normally once), or accept the residual and stop.",
     "host.async_unsupported": "This host cannot run the audit asynchronously: run it in the foreground, or accept the residual and stop.",

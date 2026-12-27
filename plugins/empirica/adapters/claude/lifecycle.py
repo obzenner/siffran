@@ -215,6 +215,17 @@ def _model_observation(raw, *, source="claude-transcript"):
 
 
 def _main_model(payload: Mapping[str, object]) -> str | None:
+    """The model serving the main session now.
+
+    Claude Code 2.1.345 and later put it on the hook payload (``model``). That is the host's own value at the moment the hook
+    fires, so it wins over the transcript, which Claude Code writes asynchronously: a hook at the first tool call after
+    ``/model`` can find only the previous turn's message there, from the model switched away from. A subagent's hook
+    (``agent_id``) carries the subagent's model, which is never the main author's, so it falls back to the transcript, as
+    does a host too old to send the field."""
+    if not payload.get("agent_id"):
+        served = _served_model(payload)
+        if served is not None:
+            return served
     return _parse_current_assistant_model(payload.get("transcript_path"))
 
 

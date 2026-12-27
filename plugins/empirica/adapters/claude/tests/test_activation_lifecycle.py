@@ -94,6 +94,42 @@ class ClaudeAuditorAliasTests(unittest.TestCase):
             write("claude-opus-4-6", None)
             self.assertIsNone(_parse_current_assistant_model(str(transcript)))
 
+    def test_the_payload_model_wins_over_a_transcript_that_lags_a_model_switch(self):
+        # Regression (8.0.0 native qualification): after /model sonnet, one Sonnet turn and /model opus, the first spike of
+        # the next turn was served by Opus, but its PreToolUse found only the Sonnet reply on disk and the spike was
+        # attributed to Sonnet. The hook payload's own model is current.
+        from adapters.claude.lifecycle import _main_model
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "main.jsonl"
+            transcript.write_text(json.dumps({"message": {
+                "role": "assistant", "model": "claude-sonnet-5-6", "content": "previous turn"}}) + "\n",
+                encoding="utf-8")
+            path = str(transcript)
+            self.assertEqual(_main_model({"transcript_path": path, "model": "claude-opus-5-6"}), "claude-opus-5-6")
+            self.assertEqual(_main_model({"transcript_path": path, "model": "claude-opus-5-6[1m]"}),
+                             "claude-opus-5-6[1m]")
+            # A host older than 2.1.345 sends no model; an empty or synthetic one proves nothing: the transcript decides.
+            for absent in ({}, {"model": ""}, {"model": "<synthetic>"}, {"model": None}, {"model": 7}):
+                with self.subTest(payload=absent):
+                    self.assertEqual(_main_model({"transcript_path": path, **absent}), "claude-sonnet-5-6")
+            # Inside a subagent the payload names the subagent's model, never the main author's.
+            self.assertEqual(_main_model({"transcript_path": path, "model": "claude-haiku-5-5", "agent_id": "a1"}),
+                             "claude-sonnet-5-6")
+
+    def test_the_governance_context_reports_the_payload_model_as_the_author(self):
+        from adapters.claude import lifecycle
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "main.jsonl"
+            transcript.write_text(json.dumps({"message": {
+                "role": "assistant", "model": "claude-sonnet-5-6", "content": "previous turn"}}) + "\n",
+                encoding="utf-8")
+            with patch.object(lifecycle.application_bridge, "trusted_governance_context",
+                              return_value={"result": {"type": "Allow"}}) as report:
+                lifecycle._governance_context({"hook_event_name": "PreToolUse", "transcript_path": str(transcript),
+                                               "model": "claude-opus-5-6"}, "run-1")
+        author = report.call_args.args[2]["author"]
+        self.assertEqual(author["model_id"], "claude-opus-5-6")
+
     def test_explicitly_malformed_message_fails_the_whole_transcript_scan(self):
         # Regression (M7 final review): the shared reader must not skip a present but
         # non-mapping ``message``; a valid verdict next to a corrupt row must not be read

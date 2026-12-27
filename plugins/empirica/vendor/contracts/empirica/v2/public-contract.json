@@ -1578,7 +1578,7 @@
       "sections": [
         "audit/independence"
       ],
-      "message": "The auditor would run on a model that made this evidence ({models}). Set another: an override, or enabledModels on Pi.",
+      "message": "The auditor would run on a model that made this evidence ({models}). Ask the operator to set another auditor model.",
       "ended_message": "No auditor on another model could be set when the run stopped."
     },
     "audit.independence_unverified": {
