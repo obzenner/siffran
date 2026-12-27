@@ -25,14 +25,13 @@ ifeq ($(origin HOST_PATH),undefined)
 export HOST_PATH := $(PATH)
 endif
 # BASE_PYTHON is the interpreter users' hosts run: the python3 on HOST_PATH, with the standard library only (ADR-0074).
-# PYTHON runs the checks and tests: `python3`, which is the locked dev interpreter once `make dev-install` has built
-# .venv (the tests use jsonschema as the reference validator, and Hypothesis). That the runtime needs nothing but the
+# PYTHON runs the checks and tests: the locked dev interpreter once `make dev-install` has built .venv, else
+# `python3` (the tests use jsonschema as the reference validator, and Hypothesis). That the runtime needs nothing but the
 # standard library, down to the floor, is proven by empirica-runtime-check on BASE_PYTHON and FLOOR_PYTHON, not by
 # which Python the tests run on.
 ifeq ($(origin BASE_PYTHON),undefined)
 BASE_PYTHON := $(shell PATH='$(HOST_PATH)'; export PATH; command -v python3)
 endif
-PYTHON ?= python3
 # FLOOR_PYTHON is an interpreter at the floor, the version PYTHON_FLOOR in plugins/empirica/core/__init__.py names:
 # stock macOS /usr/bin/python3 when it is that version, else a uv-managed one (`uv python install $(FLOOR_VERSION)`).
 # Empty when neither exists.
@@ -91,9 +90,13 @@ DEV_PYTHON := $(VENV)/bin/python
 # child process that runs `python3`, such as a host bridge under test) is the locked interpreter, never whatever the
 # system has. Real hosts launched by claude-dev/pi-dev get HOST_PATH instead. This is decided when make reads the
 # Makefile, so on a fresh clone run `make dev-install` on its own before the checks, not in the same invocation.
+# PYTHON is the absolute path, not `python3`: GNU Make 3.81 runs a recipe line without shell metacharacters by exec,
+# and that lookup uses make's own PATH, not the exported one, so a bare `python3` there would miss .venv.
 ifneq ($(wildcard $(DEV_PYTHON)),)
 export PATH := $(VENV)/bin:$(PATH)
+PYTHON ?= $(DEV_PYTHON)
 endif
+PYTHON ?= python3
 EMPIRICA_OBSERVE := $(PLUGINS_DIR)/empirica/adapters/observer/cli.py
 EMPIRICA_GIT_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/git/tests/test_git_artifact_repo.py
 EMPIRICA_GIT_IO_BOOTSTRAP_TESTS := $(PLUGINS_DIR)/empirica/adapters/git/tests/test_git_io_bootstrap.py
