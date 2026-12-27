@@ -211,6 +211,39 @@ No target is listed twice (`check` holds `check-static`: ADRs, docs, contracts, 
 
 The old D-stage aliases and custom v2 preflight runner were removed. Full v2 diagnostics now use ordinary `unittest discover`. Historical ADR/design commands remain historical evidence, not current entrypoints.
 
+## Continuous integration
+
+GitHub Actions runs the same make targets on GitHub-hosted runners (`.github/workflows/`); no workflow step is a check of its own, so a red job reproduces with the target it names. The repository is public, so `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15` cost nothing.
+
+**`pr.yml`** runs on every pull request, on pushes to `main`, and by hand. Its first job, `code_paths`, pipes the pull request's changed paths (`git diff --name-only --no-renames HEAD^1 HEAD` on the merge commit, whose first parent is the base) into `make ci-paths` (`scripts/ci_paths.py`) and passes the `job=true|false` lines it prints on as outputs; a push or a manual run selects every job (`make ci-paths ALL=1`).
+
+| Job | Runner | Runs | When |
+|---|---|---|---|
+| `python` | `ubuntu-24.04` | `make check-ci`: static, core, evidence, observer, claude | every change |
+| `python` | `ubuntu-24.04-arm`, `macos-15` | the same | `platforms` |
+| `pi` | `ubuntu-24.04` | `make node_modules`, then `make check-pi` | `pi` |
+| `ui` | `ubuntu-24.04` | `make ui-install`, then `make check-ui` | `ui` |
+| `docker` | `docker-qualification.yml` (below) | the live qualification | `docker` |
+| `ci-ok` | `ubuntu-24.04` | fails unless every selected job succeeded and every other was skipped | always: the one check to require in branch protection |
+
+The path rule fails closed. The amd64 gate runs for every change, documentation included, because the core suite reads `doc/` too. Documentation (`doc/`, the top-level Markdown files, `LICENSE`) selects no further job; a path under `plugins/empirica/ui/` selects only `ui`; every other path selects `platforms`, `pi` and `ui`; the sandbox (its adapters, the qualify and install scripts, the Docker support contract, the preflight skill, and the core modules qualification imports) also selects `docker`; and what defines the checks (`.github/`, the `Makefile`, `pyproject.toml`, `uv.lock`, `.python-version`, `.node-version`, the root `package.json` and lockfile, `scripts/run_suites.py`, the classifier, the tool installer and its manifest) selects every job, as does an empty diff. `make ci-unit-check` tests the rules, that every path they name still exists, and the exact output of `make --no-print-directory ci-paths`.
+
+Each Python job sets up through `.github/actions/setup-dev`: uv, pinned, with its cache keyed on `uv.lock` and the managed interpreters cached; `make dev-install` (`uv sync --locked` on the Python `.python-version` names, then `make tools-install`); and `make floor-python-install`, which `uv python install`s the `PYTHON_FLOOR` version for `empirica-runtime-check` unless `/usr/bin/python3` or uv already has one (stock macOS does, so the macOS job proves the floor on the interpreter users' hosts run). Node comes from `.node-version` through `actions/setup-node`, with npm's cache keyed on the lockfile the job installs from. Every action is pinned to a commit. The macOS job runs no Docker: GitHub's macOS arm64 runners cannot start the virtual machine Colima needs, so the Colima row of the release matrix stays operator-qualified.
+
+**`docker-qualification.yml`** is the live Linux evidence for the release matrix of the [Docker support contract](../contracts/empirica-docker-spike/v1/support-contract.json). It runs nightly, by hand, and from `pr.yml` when a change selects `docker`; `ci-ok` then requires its rootful jobs.
+
+| Job | Runner | Release-matrix row | Result |
+|---|---|---|---|
+| `rootful` | `ubuntu-24.04` (the preinstalled rootful Engine) | tier 1, `linux-rootful`, amd64 | required |
+| `rootful` | `ubuntu-24.04-arm` | tier 2, `linux-rootful`, arm64 | required |
+| `rootless` × `systemd`, `all` | `ubuntu-24.04` | tier 1, `linux-rootless`, amd64 | `continue-on-error` |
+
+Every job records the host (`.github/scripts/docker-host-facts.sh`: kernel, cgroup hierarchy and the controllers delegated to the runner's user, context, `docker version`, `docker info`), runs `docker pull alpine:3`, and then `make generic-docker-evidence DIR=$RUNNER_TEMP/qualification DOCKER=$(command -v docker)`: in the new mode-0700 `DIR` it runs `generic-docker-qualify-candidate` for both profiles, `generic-docker-install-candidate` for both into `DIR/sandbox`, and `empirica-preflight` once per profile with `EMPIRICA_HOME` and `EMPIRICA_SANDBOX_HOME` inside `DIR` and `EMPIRICA_SPIKE_PROFILE` naming the profile it requires. It stops at the first refusal; every command's output (the candidates, the installed records and pointers, each refusal's one JSON line, both preflight verdicts and the preflight record) is uploaded as the job's artifact, without the work roots. The rootless job first provisions the runner by Docker's rootless guide (`.github/scripts/setup-rootless-docker.sh`: the rootless extras matching the installed engine, Ubuntu's AppArmor user-namespace profile for `rootlesskit`, lingering, `dockerd-rootless-setuptool.sh`, `docker context use rootless`), once with the controllers systemd delegates by default and once with the guide's `Delegate=cpu cpuset io memory pids` drop-in. Without delegated cpu, memory and pids controllers the daemon cannot enforce the limits qualification requires, so the qualification must refuse (`resource-limits-unavailable`); that refusal is evidence, which is why the job never fails the run. Nothing in these workflows changes a probe or the qualification code. A green job is evidence for that runner image on that day: the support contract's `live-qualification-required` statuses change only when a person reviews the artifacts and records them.
+
+`make generic-docker-evidence` is also how to reproduce a job anywhere Docker runs, with `IMAGE=` already local (default `alpine:3`): it never reads or writes an installed authority. `DIR=` must be a new canonical path (no symlink component, so not under macOS's `/tmp` or `$TMPDIR`), under the home on Colima.
+
+**Pinned tools and the workflow lint.** `make tools-install` (run by `make dev-install`) installs adrs and actionlint at the versions `scripts/tools.json` pins, each from its release archive after its SHA-256 matches the recorded one, into the gitignored `.cache/tools/bin`, which the Makefile then puts on every recipe's `PATH`, so CI and a contributor run the same `adrs --ng doctor`. `make workflow-check` (in `check-static`) runs `scripts/check_workflows.py` (every remote action pinned to a 40-hex commit with its release in a comment, every local action and reusable workflow present, every `make` target and `.github/scripts` file a step runs present, permissions and job time limits declared) and then actionlint with its shellcheck and pyflakes integrations off, so the verdict does not depend on what else a machine has installed; a missing actionlint fails unless `EMPIRICA_ALLOW_SKIP=1`.
+
 ## What was subtracted
 
 - The repository-root Pi package no longer reruns the same adapter typecheck and Node suite.

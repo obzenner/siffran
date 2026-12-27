@@ -92,6 +92,12 @@ DEV_PYTHON := $(VENV)/bin/python
 # Makefile, so on a fresh clone run `make dev-install` on its own before the checks, not in the same invocation.
 # PYTHON is the absolute path, not `python3`: GNU Make 3.81 runs a recipe line without shell metacharacters by exec,
 # and that lookup uses make's own PATH, not the exported one, so a bare `python3` there would miss .venv.
+# The pinned command-line tools (`make tools-install`: adrs and actionlint, from scripts/tools.json, digest-checked) come next on the
+# recipes' PATH once installed, so a check runs the pinned version rather than whatever the system has.
+TOOLS_BIN := $(CURDIR)/.cache/tools/bin
+ifneq ($(wildcard $(TOOLS_BIN)),)
+export PATH := $(TOOLS_BIN):$(PATH)
+endif
 ifneq ($(wildcard $(DEV_PYTHON)),)
 export PATH := $(VENV)/bin:$(PATH)
 PYTHON ?= $(DEV_PYTHON)
@@ -169,7 +175,7 @@ check-ci: ## Fast contributor gate except Pi and UI (PI_CHECKS=1 includes them),
 	@$(call RUN_SUITES,$(CI_SUITES))
 	@printf '\n$(BOLD)CI checks passed.$(RESET)\n'
 
-check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor
+check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check ci-unit-check workflow-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor, CI path selection, pinned tools and the workflows
 	@printf '$(BOLD)==> static suite ok$(RESET)\n'
 
 check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check empirica-preflight-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
@@ -439,6 +445,11 @@ empirica-runtime-check: ## Check the runtime starts on the host python3 (BASE_PY
 	fi
 	@"$(BASE_PYTHON)" $(SCRIPTS)/tests/test_check_runtime_python.py
 
+.PHONY: floor-python-install
+floor-python-install: ## Install a uv-managed Python at the runtime floor (FLOOR_VERSION, from PYTHON_FLOOR) for empirica-runtime-check, unless /usr/bin/python3 or uv already has one (stock macOS does); run it on its own, before the checks
+	@if [ -n "$(FLOOR_PYTHON)" ]; then printf 'Python $(FLOOR_VERSION) found: %s\n' "$(FLOOR_PYTHON)"; \
+	else uv python install $(FLOOR_VERSION); fi
+
 activation-check: ## Verify Empirica runtime isolation and thin Claude hook activation
 	@printf '$(BOLD)==> empirica activation$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/validate_empirica_activation.py
@@ -446,11 +457,16 @@ activation-check: ## Verify Empirica runtime isolation and thin Claude hook acti
 
 # The Python dev tools. `dev-install` is an install step: it runs with the real HOME (the user's uv may be a firewall shim
 # that reads its configuration there). The checks only require it (`dev-python`): they never install.
-.PHONY: dev-install dev-python
-dev-install: ## Install the dev Python (.python-version, uv-managed) and the locked dev tools (pyproject.toml group dev, uv.lock: Hypothesis, jsonschema, mutmut with whatthepatch, ruff) into the gitignored .venv with uv
+.PHONY: dev-install dev-python tools-install
+dev-install: ## Install the dev Python (.python-version, uv-managed) and the locked dev tools (pyproject.toml group dev, uv.lock: Hypothesis, jsonschema, mutmut with whatthepatch, ruff) into the gitignored .venv with uv, then the pinned command-line tools (make tools-install)
 	@printf '$(BOLD)==> syncing the dev environment into .venv (uv)$(RESET)\n'
 	@UV_PROJECT_ENVIRONMENT=$(VENV) uv sync --quiet --locked
 	@touch $(VENV)/installed
+	@$(MAKE) --no-print-directory tools-install
+
+tools-install: ## Install the pinned command-line tools the static checks run (scripts/tools.json: adrs, actionlint; one version and SHA-256 per platform, checked before extraction) into the gitignored .cache/tools/bin, first on every recipe's PATH from then on; fetches with curl, a second run fetches nothing
+	@printf '$(BOLD)==> pinned command-line tools into .cache/tools/bin$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/install_tools.py
 
 ui-deps:
 	@if [ ! -d $(EMPIRICA_UI)/node_modules/fast-check ] || [ ! -x $(EMPIRICA_UI)/node_modules/.bin/vitest ]; then \
@@ -610,6 +626,29 @@ lifecycle-gates-unit-check: ## Test through make that lint and adr-check fail wi
 	@printf '$(BOLD)==> lifecycle gates$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/tests/test_lifecycle_gates.py
 
+# GitHub Actions (.github/workflows, doc/testing.md "Continuous integration"). The PR workflow's first job pipes the
+# changed paths into ci-paths and appends its output to $GITHUB_OUTPUT, so stdout carries only the job lines.
+.PHONY: ci-paths ci-unit-check workflow-check
+ci-paths: ## Name the extra CI jobs a change needs (platforms, pi, ui, docker): changed paths on stdin, one `job=true|false` line each; an unknown path fails closed to the code jobs, no paths (or ALL=1) to every job
+	@$(PYTHON) $(SCRIPTS)/ci_paths.py $(if $(ALL),--all)
+
+ci-unit-check: ## Test the CI path classifier (fail-closed rules, the exact make ci-paths output), the pinned tool installer (digest before extraction, closed manifest; no network) and the workflow validator (each rule against a seeded tree)
+	@printf '$(BOLD)==> CI paths and pinned tools$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/tests/test_ci_paths.py
+	@$(PYTHON) $(SCRIPTS)/tests/test_install_tools.py
+	@$(PYTHON) $(SCRIPTS)/tests/test_check_workflows.py
+
+workflow-check: ## Check .github: scripts/check_workflows.py (remote actions pinned to a commit, every `make` target and .github/scripts file a step runs exists, permissions and job time limits declared), then actionlint (pinned, make tools-install; shellcheck and pyflakes off, so the verdict does not depend on what else is installed; fails when actionlint is missing unless EMPIRICA_ALLOW_SKIP=1)
+	@printf '$(BOLD)==> workflows$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/check_workflows.py
+	@if command -v actionlint >/dev/null 2>&1; then \
+		actionlint -shellcheck= -pyflakes=; \
+	elif [ "$${EMPIRICA_ALLOW_SKIP:-}" = 1 ]; then \
+		printf '$(DIM)note: actionlint not installed — workflow lint explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
+	else \
+		printf 'error: actionlint not installed (run make tools-install, or set EMPIRICA_ALLOW_SKIP=1 to skip the workflow lint explicitly)\n' >&2; exit 1; \
+	fi
+
 ## --- Qualify
 
 .PHONY: empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-fixtures empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check generic-docker-qualify-candidate generic-docker-install-candidate empirica-generic-harness-check empirica-generic-execution-check
@@ -648,6 +687,26 @@ generic-docker-qualify-candidate: ## QUALIFY ONLY: write a private candidate wit
 generic-docker-install-candidate: ## EXPLICIT INSTALL: validate/publish CANDIDATE= for PROFILE= into SANDBOX_HOME=; never qualifies or acquires images
 	@test -n "$(PROFILE)" -a -n "$(CANDIDATE)" -a -n "$(SANDBOX_HOME)" || { echo 'PROFILE, CANDIDATE, and SANDBOX_HOME are required' >&2; exit 2; }
 	@$(PYTHON) $(SCRIPTS)/generic_docker_install.py --profile "$(PROFILE)" --candidate "$(CANDIDATE)" --sandbox-home "$(SANDBOX_HOME)"
+
+# The Linux evidence the Docker qualification workflow uploads, and the same run on any machine: every step is one of
+# the operator targets above, in a new directory, so an installed authority (~/.empirica-plugin) is never read or
+# written. The first refusal stops the run; its one JSON line (the reason) is kept in DIR like every other output.
+GENERIC_DOCKER_PROFILES := docker-isolated-v1 docker-networked-v1
+.PHONY: generic-docker-evidence
+generic-docker-evidence: ## SCRATCH QUALIFICATION: qualify both profiles (IMAGE=, default alpine:3, already local; DOCKER= the absolute CLI) into a new DIR= (created mode 0700; canonical, under the home on Colima), install them into DIR/sandbox, then run empirica-preflight per profile with EMPIRICA_HOME and EMPIRICA_SANDBOX_HOME in DIR; keeps every output there; stops at the first refusal
+	@test -n "$(DIR)" -a -n "$(DOCKER)" || { echo 'DIR and DOCKER are required' >&2; exit 2; }
+	@test ! -e "$(DIR)" || { echo 'DIR must not exist yet: it is created, private, for this run only' >&2; exit 2; }
+	@mkdir -m 700 "$(DIR)" && mkdir -m 700 "$(DIR)/private" "$(DIR)/home"
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> qualify %s$(RESET)\n' "$$p"; \
+		$(MAKE) --no-print-directory generic-docker-qualify-candidate PROFILE=$$p IMAGE="$(or $(IMAGE),alpine:3)" \
+			DOCKER="$(DOCKER)" OUT="$(DIR)/private/$$p.json" WORK="$(DIR)/work-$$p" | tee "$(DIR)/qualify-$$p.json"; done
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> install %s$(RESET)\n' "$$p"; \
+		$(MAKE) --no-print-directory generic-docker-install-candidate PROFILE=$$p CANDIDATE="$(DIR)/private/$$p.json" \
+			SANDBOX_HOME="$(DIR)/sandbox" | tee "$(DIR)/install-$$p.json"; done
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> preflight requiring %s$(RESET)\n' "$$p"; \
+		EMPIRICA_HOME="$(DIR)/home" EMPIRICA_SANDBOX_HOME="$(DIR)/sandbox" EMPIRICA_SPIKE_PROFILE=$$p \
+			$(MAKE) --no-print-directory empirica-preflight ARGS=--json | tee "$(DIR)/preflight-$$p.json"; done
+	@printf '$(BOLD)Both profiles qualified, installed and resolved by the preflight; evidence in %s$(RESET)\n' "$(DIR)"
 
 empirica-generic-harness-check: ## Test the production-composed generic Docker coordinator without Docker
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica:$(PLUGINS_DIR)/empirica/tests $(PYTHON) $(EMPIRICA_GENERIC_HARNESS_TESTS)

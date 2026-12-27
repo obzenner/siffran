@@ -405,6 +405,12 @@ class DroppedClientTests(unittest.TestCase):
         self.assertIsNone(proc.poll(), "the server exited")
         self.assertTrue(self._answers(port))
 
+    # Only where a reset peer makes the next write raise SIGPIPE. A Darwin (BSD) kernel does: the write fails with EPIPE
+    # and the signal. Linux reports the reset to the first write as ECONNRESET with no signal (only a second write would
+    # be EPIPE), and the handler ends on that error, so this probe cannot kill even an unprotected server there: the
+    # control would fail on Linux for a reason that says nothing about the server.
+    @unittest.skipUnless(sys.platform == "darwin", "only a BSD-derived kernel raises SIGPIPE on the first write to a "
+                                                   "reset peer; Linux returns ECONNRESET")
     def test_negative_control_the_default_sigpipe_action_kills_it(self):
         # The pre-fix behaviour, installed by hand: the same probe ends the process with SIGPIPE.
         proc, port = self._start(f"import sys; sys.path.insert(0, {str(_PLUGIN)!r}); import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL);\nimport adapters.observer.cli as _c; _c.signal.signal = lambda *a, **k: None\n")
