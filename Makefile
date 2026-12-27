@@ -35,7 +35,7 @@ endif
 # FLOOR_PYTHON is an interpreter at the floor, the version PYTHON_FLOOR in plugins/empirica/core/__init__.py names:
 # stock macOS /usr/bin/python3 when it is that version, else a uv-managed one (`uv python install $(FLOOR_VERSION)`).
 # Empty when neither exists.
-FLOOR_VERSION := $(shell sed -n 's/^PYTHON_FLOOR = (\([0-9]*\), \([0-9]*\)).*/\1.\2/p' plugins/empirica/core/__init__.py)
+FLOOR_VERSION := $(shell sed -n 's/^PYTHON_FLOOR = (\([0-9]*\), \([0-9]*\)).*/\1.\2/p' $(CURDIR)/plugins/empirica/core/__init__.py)
 ifeq ($(origin FLOOR_PYTHON),undefined)
 FLOOR_PYTHON := $(shell for p in /usr/bin/python3 "$$(uv python find --no-project --managed-python $(FLOOR_VERSION) 2>/dev/null)"; do \
 	[ -x "$$p" ] && [ "$$("$$p" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" = "$(FLOOR_VERSION)" ] && { echo "$$p"; break; }; done)
