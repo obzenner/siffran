@@ -1,7 +1,7 @@
 ---
 number: 73
 title: "Let auto mode finish unattended: agent-owned decisions, a bounded turn end, and a partial audit"
-status: proposed
+status: accepted
 date: 2026-11-17
 tags:
 - empirica

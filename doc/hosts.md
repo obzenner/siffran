@@ -8,6 +8,11 @@ Operator-side governance facts (the review document, decision timeout, reviewer 
 
 Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a Pi outside it, or one whose version cannot be read, is refused with `host.version_unsupported` and nothing starts); Claude Code's range (`>=2.1.278,<2.2.0`) is the documented supported range and is not checked (hook payloads carry no version), so Claude is admitted by observed capability; the pi-subagents range is enforced at runtime.
 
+Python: every host starts the runtime with the `python3` on its `PATH`, which must be 3.9 or newer (macOS's own
+`/usr/bin/python3` is). The runtime imports only the standard library, so nothing is installed for it
+([ADR-0074](adr/0074-run-the-empirica-runtime-on-a-stock-python3-3-9-with-the-standard-library-only.md)); an older
+interpreter stops at import with a message naming the floor and the interpreter it found.
+
 | Surface | Deliberative | Auto, human present | Auto, delegated (`EMPIRICA_AUTO_DELEGATION=1`) |
 |---|---|---|---|
 | Claude Code, interactive session | Supported | Supported | n/a |
@@ -32,11 +37,12 @@ heading, the bound document's `Details:` line and its copy surface, and each fie
 description repeats what is being decided in full: the quote, the decision claim's text and the
 terminal consent's residual count ([ADR-0072](adr/0072-bind-human-decisions-to-a-core-owned-immutable-hitl-document.md), PR 19); Pi is unchanged.
 
-## Empirica 7 spike authority
+## Empirica 8 spike authority
 
-Empirica **7.0.0** is the plugin major; its public wire remains `empirica/v2`, current run storage is
-`empirica.run/4`, and the observer model remains `empirica-ui-view/v1`. See the
-[upgrade guide](upgrading-empirica-7.md) (and [the 6 guide](upgrading-empirica-6.md)), [ADR-0071](adr/0071-bind-spikes-to-qualified-docker-authority-per-run.md), and the
+Empirica **8.0.0** is the plugin major; its public wire remains `empirica/v2`, current run storage is
+`empirica.run/4`, and the observer model remains `empirica-ui-view/v1`. On macOS the qualified authority is a Colima
+profile only; Docker Desktop is refused. See the
+[upgrade guide](upgrading-empirica-8.md) (and the [7](upgrading-empirica-7.md) and [6](upgrading-empirica-6.md) guides), [ADR-0071](adr/0071-bind-spikes-to-qualified-docker-authority-per-run.md), and the
 [normative Docker support contract](../contracts/empirica-docker-spike/v1/README.md). The support contract's internal `/1` does not add a legacy runtime surface.
 
 An operator separately qualifies one exact local Unix Docker authority after the final tree is clean and committed.

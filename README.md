@@ -37,8 +37,8 @@ Empirica `8.0.0` uses wire `empirica/v2` and exact `empirica.run/4` state. Deter
 are closed single-container `empirica.spike-plan-draft/2` workloads bound once to an operator-qualified
 `docker-isolated-v1` or `docker-networked-v1` authority, with no command-string or ambient
 host-shell fallback. Any tool can be the argv; every limit an agent sees is the public-contract clause
-`evidence/spike/limits`. See the [Empirica 7 upgrade guide](doc/upgrading-empirica-7.md) and the
-[Empirica 6 upgrade guide](doc/upgrading-empirica-6.md).
+`evidence/spike/limits`. See the [Empirica 8 upgrade guide](doc/upgrading-empirica-8.md), and the [7](doc/upgrading-empirica-7.md)
+and [6](doc/upgrading-empirica-6.md) guides.
 
 ## Usage
 
@@ -61,6 +61,7 @@ See the [Empirica skill](plugins/empirica/skills/empirica/SKILL.md) for how a ru
 
 - [Empirica skill](plugins/empirica/skills/empirica/SKILL.md), with its [governance](plugins/empirica/skills/empirica/references/governance.md) and [audit](plugins/empirica/skills/empirica/references/audit.md) references
 - [Host support and versions](doc/hosts.md)
+- [Upgrading to Empirica 8](doc/upgrading-empirica-8.md)
 - [Upgrading to Empirica 7](doc/upgrading-empirica-7.md)
 - [Upgrading to Empirica 6](doc/upgrading-empirica-6.md)
 - [Observer UI](plugins/empirica/ui/README.md)

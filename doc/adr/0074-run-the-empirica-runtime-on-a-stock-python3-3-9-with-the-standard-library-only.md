@@ -1,7 +1,7 @@
 ---
 number: 74
 title: Run the Empirica runtime on a stock python3 3.9 with the standard library only
-status: proposed
+status: accepted
 date: 2026-12-27
 tags:
 - empirica
