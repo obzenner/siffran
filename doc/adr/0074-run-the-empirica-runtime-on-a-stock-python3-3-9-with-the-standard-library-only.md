@@ -58,9 +58,12 @@ Chosen: the runtime imports the Python standard library only, and runs on Python
   `$ref` that is not a local JSON pointer, a nested `$id` or another draft is refused when the validator is built
   (`SchemaError`). So a keyword nobody implemented can never pass silently. The `referencing` registry is gone: no
   run-time schema refers outside itself.
-* `jsonschema` stays a pinned dev tool. `tests/test_json_schema.py` (in `check-core`) validates every shipped schema
-  and each of its `$defs` against every JSON fixture in the repository, and fixed-seed mutations of each accepted one,
-  with both validators. Any disagreement fails. Unit cases pin each keyword and each refusal against the reference.
+* `jsonschema` stays a pinned dev tool. `tests/test_json_schema.py` (in `check-core`) validates every schema the
+  runtime validates against (the vendored v2 request, response and state schemas, each of their `$defs`, and the
+  public-tool schemas) against every JSON fixture in the repository, and fixed-seed mutations of each accepted one,
+  with both validators. Random schemas over the whole supported vocabulary (fixed seed) cover the combinations those
+  schemas do not contain. Any disagreement fails. Unit cases pin each keyword and each refusal against the reference.
+  Contract schemas only scripts read (with `jsonschema`), such as those with cross-file `$ref`, are out of scope.
 * `core/__init__.py` declares `PYTHON_FLOOR = (3, 9)`. Below it, every entry point prints one line naming the
   interpreter and its version and exits 1. Every entry point reaches `core` first (`adapters/__init__.py` imports it
   first).
@@ -83,8 +86,10 @@ Chosen: the runtime imports the Python standard library only, and runs on Python
 * Bad, because the project owns a validator of about 450 lines. It is bounded by a closed vocabulary that refuses
   growth by accident, and pinned to the reference by the differential test. A schema author who needs a new keyword
   must implement it there, with its reference case.
-* Bad, because the runtime may not use 3.10+ language or library features. The gate catches them on the floor
-  interpreter.
+* Bad, because the runtime may not use 3.10+ language or library features. The gate catches 3.10+ syntax, anything
+  evaluated at import time and 3.10+ standard-library modules on the floor interpreter. It does not catch a 3.10+
+  call or argument inside a function body that the entry points' `{}` start does not reach (`zip(strict=)`,
+  `bisect(key=)`, `isinstance(x, A | B)`): those rely on review, and no behaviour test runs on 3.9.
 * Neutral, because the first error message is `jsonschema`-like but not byte-identical. Only `public_tools` shows it,
   to the model.
 

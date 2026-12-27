@@ -6,7 +6,7 @@ and exact-absence variants. Static shapes derive from the preserved G11 probe co
 `network <full-id> not found`, `No such container: <full-id>`, and alternate anchored forms are
 pinned Docker 24–29 outputs/source forms, and the cidfile behavior is pinned from Moby's exclusive
 Docker-created idfile implementation. The fixture's `provenance` names each source class. It covers
-Linux rootful/rootless, Colima macOS arm64/amd64 (the `docker info` sample is a live Colima capture), architecture aliases, seccomp
+Linux rootful/rootless, Colima macOS arm64 (a live Colima 0.10.3 capture, as is the `docker info` sample) and amd64 (a representative shape, not a capture), architecture aliases, seccomp
 `default`/`builtin`, missing/null/empty optional maps, natural 125, exit 137, failed start, and
 running-unavailable states.
 

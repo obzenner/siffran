@@ -71,9 +71,10 @@ REGISTRY = ("node_modules", "dev-install", "ui-install", "empirica-subagents-mat
 INSTALLS = ("node_modules", "dev-install", "ui-install")
 #: The steps that time something (frames, first render, the observer's budgets): last, one at a time.
 TIMED = ("ui-browser", "ui-smoke", "observer-smoke")
-#: An install skipped while its lockfile is unchanged: its lockfile, and where the digest it last passed with is kept
-#: (inside what it installs, so removing that removes the record). Repository-relative.
-LOCKS = {"dev-install": ("uv.lock", ".venv/.verify-lock.sha256"),
+#: An install skipped while its lockfile is unchanged: its lockfile (or the files that together decide what it installs),
+#: and where the digest it last passed with is kept (inside what it installs, so removing that removes the record).
+#: Repository-relative. dev-install also depends on .python-version, the interpreter uv builds .venv on.
+LOCKS = {"dev-install": (("uv.lock", ".python-version"), ".venv/.verify-lock.sha256"),
          "ui-install": ("plugins/empirica/ui/package-lock.json", "plugins/empirica/ui/node_modules/.verify-lock.sha256")}
 #: The real home's folders a registry step may not write.
 GUARDED = (".claude", ".pi")
@@ -117,23 +118,30 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def unchanged(name: str, locks: dict[str, tuple[str, str]], root: Path = ROOT) -> bool:
+def lock_digest(lock: str | tuple[str, ...], root: Path = ROOT) -> str:
+    """One file's digest, or for several the digest of their names and digests in order."""
+    if isinstance(lock, str):
+        return digest(root / lock)
+    return hashlib.sha256("".join(f"{name}\0{digest(root / name)}\n" for name in lock).encode()).hexdigest()
+
+
+def unchanged(name: str, locks: dict, root: Path = ROOT) -> bool:
     """Whether install ``name`` last passed with its lockfile as it is now (its record is there and matches)."""
     if name not in locks:
         return False
-    lock, stamp = (root / p for p in locks[name])
+    lock, stamp = locks[name]
     try:
-        return stamp.read_text().strip() == digest(lock)
+        return (root / stamp).read_text().strip() == lock_digest(lock, root)
     except OSError:
         return False
 
 
-def record(name: str, locks: dict[str, tuple[str, str]], root: Path = ROOT) -> None:
+def record(name: str, locks: dict, root: Path = ROOT) -> None:
     """After install ``name`` passed: keep its lockfile's digest where it installed."""
     if name in locks:
-        lock, stamp = (root / p for p in locks[name])
-        if stamp.parent.is_dir():
-            stamp.write_text(digest(lock) + "\n")
+        lock, stamp = locks[name]
+        if (root / stamp).parent.is_dir():
+            (root / stamp).write_text(lock_digest(lock, root) + "\n")
 
 
 def _tree(home: Path) -> dict[str, tuple[int, int]]:
@@ -212,7 +220,7 @@ def _line(name: str, word: str, seconds: float, note: str = "") -> None:
     print(f"verify: {name:<16} {word:<4} {seconds:.1f}s{note}", flush=True)
 
 
-def run(plan: list[Step], *, locks: dict[str, tuple[str, str]] = LOCKS, load=system_load,
+def run(plan: list[Step], *, locks: dict = LOCKS, load=system_load,
         max_load: float | None = None, jobs: int | None = None) -> int:
     real_home = Path(os.environ["HOME"])
     limit = max_load if max_load is not None else max_load_limit()

@@ -201,10 +201,12 @@ def validate_runtime(value: object) -> dict[str, Any]:
     identity = (runtime["platform_name"] + " " + runtime["operating_system"]).lower()
     if "docker" not in identity:
         raise GenericQualificationError("server is not a genuine Docker Engine")
-    # macOS admits Colima only (ADR-0071 amendment, 8.0.0): Docker Desktop is not supported,
-    # so its identity string admits nothing and only the Colima endpoint shape is checked.
-    if (runtime["host_os"] == "Darwin"
-            and not _colima_profile_socket(runtime["endpoint"], runtime["context"])):
+    # macOS admits Colima only (ADR-0071 amendment, 8.0.0). The endpoint must have Colima's shape, and an engine that
+    # names itself Docker Desktop is refused even behind such a socket (a symlinked Desktop socket, for example).
+    # Any other identity behind a Colima-shaped socket is judged by the five qualification probes, not by its name.
+    if runtime["host_os"] == "Darwin" and (
+            "docker desktop" in identity
+            or not _colima_profile_socket(runtime["endpoint"], runtime["context"])):
         raise GenericQualificationError(
             "macOS support requires a Colima profile socket in the account's home")
     if runtime["discovery_reads"] != 5:

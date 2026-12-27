@@ -28,6 +28,7 @@ Why this is a rule and not a preference: a command that lives only in a chat mes
 | starting a second demo server, or one in the foreground | `make ui-dev` (one demo per worktree, N=1000, reused while it runs; prints the URL; `STOP=1` stops it) |
 | only the suite you touched | `make check-static` / `check-core` / `check-evidence` / `check-observer` / `check-claude` / `check-codex` / `check-pi` / `check-ui` |
 | what CI runs (no Node/Pi on the runner) | `make check-ci` (`PI_CHECKS=1` to include the Pi and UI suites) |
+| finding a Python 3.9 for the runtime floor check (Linux, CI) | `uv python install 3.9` once; `make empirica-runtime-check` finds it by version (stock macOS `/usr/bin/python3` already is one) |
 | hand-editing a `version` field | `make bump PLUGIN=<name> PART=minor` |
 | guessing whether the doc tables are current | `make docs-check` |
 | a hand-taken screenshot for the README | `make readme-image` (both schemes into `doc/images/`; the same inputs give the same bytes) |

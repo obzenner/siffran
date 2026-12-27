@@ -1,7 +1,8 @@
 """The standard-library validator (``core/json_schema.py``) agrees with the reference ``jsonschema`` (ADR-0074).
 
-The runtime may import the standard library only, so ``jsonschema`` is a pinned dev tool here: the oracle. Every shipped
-schema, every definition in it, and every JSON fixture in the repository are validated by both, together with fixed-seed
+The runtime may import the standard library only, so ``jsonschema`` is a pinned dev tool here: the oracle. Every schema the
+runtime validates against (the vendored v2 schemas and the public-tool schemas), every definition in it, and every JSON
+fixture in the repository are validated by both, together with fixed-seed
 mutations of each instance one of them accepts; any disagreement fails. The unit cases pin each supported keyword, and
 the refusals pin that an unsupported keyword, a non-local ``$ref`` or a nested ``$id`` is refused when the validator is
 built, never ignored.
@@ -296,6 +297,67 @@ class Keywords(unittest.TestCase):
 
     def test_a_read_only_schema_view_is_accepted(self):
         self.assertFalse(json_schema.Validator(protocol.request_schema()).is_valid({}))
+
+
+class BooleanSubschemas(unittest.TestCase):
+    """A ``true`` subschema is valid but evaluates no property, so it never satisfies ``unevaluatedProperties``."""
+
+    def test_true_in_an_applicator_evaluates_nothing(self):
+        for schema in ({"anyOf": [True], "unevaluatedProperties": False},
+                       {"oneOf": [{"type": "string"}, True], "unevaluatedProperties": False},
+                       {"allOf": [True], "unevaluatedProperties": False},
+                       {"if": {"type": "object"}, "then": True, "unevaluatedProperties": False},
+                       {"$defs": {"t": True}, "$ref": "#/$defs/t", "unevaluatedProperties": False}):
+            ours, reference = json_schema.Validator(schema), jsonschema.Draft202012Validator(schema)
+            for instance in ({}, {"a": 1}):
+                with self.subTest(schema=schema, instance=instance):
+                    self.assertEqual(ours.is_valid(instance), reference.is_valid(instance))
+
+
+def _random_schema(rng: random.Random, depth: int = 0):
+    """A schema over the supported vocabulary, nested up to three applicators deep."""
+    values = _RANDOM_VALUES
+    if depth > 2 or rng.randrange(12) == 11:
+        return rng.choice([
+            {"type": rng.choice(["null", "boolean", "integer", "number", "string", "array", "object"])},
+            {"enum": rng.sample(values[:12], 3)}, {"const": rng.choice(values)}, {"minimum": 1},
+            {"exclusiveMaximum": 1}, {"minLength": 1}, {"pattern": "^a"}, {"required": ["a"]}, {"minItems": 1},
+            {"uniqueItems": True}, {"maxProperties": 1}, {"dependentRequired": {"a": ["b"]}}, True, False])
+    sub = lambda: _random_schema(rng, depth + 1)  # noqa: E731
+    return rng.choice([
+        lambda: {"allOf": [sub(), sub()]}, lambda: {"anyOf": [sub(), sub()]}, lambda: {"oneOf": [sub(), sub()]},
+        lambda: {"not": sub()}, lambda: {"if": sub(), "then": sub(), "else": sub()},
+        lambda: {"properties": {"a": sub(), "b": sub()}, "additionalProperties": rng.choice([False, sub()])},
+        lambda: {"properties": {"a": sub()}, "anyOf": [sub(), {"properties": {"b": True}}],
+                 "unevaluatedProperties": rng.choice([False, sub()])},
+        lambda: {"patternProperties": {"^x": sub()}, "unevaluatedProperties": False, "allOf": [sub()]},
+        lambda: {"prefixItems": [sub()], "items": sub()}, lambda: {"propertyNames": sub()},
+        lambda: ({"$defs": {"x": sub()}, "$ref": "#/$defs/x", "unevaluatedProperties": False} if depth == 0
+                 else sub()),
+    ])()
+
+
+_RANDOM_VALUES = [None, True, False, 0, 1, 1.0, 2, -1, 1.5, "", "a", "ab", "B", [], [1], [1, 1], [1, "a"], {},
+                  {"a": 1}, {"b": "x"}, {"a": 1, "b": 2}, {"x-1": True}]
+
+
+class RandomSchemas(unittest.TestCase):
+    """The shipped schemas exercise only the combinations they contain; random schemas over the whole supported
+    vocabulary (fixed seed) find the rest. This is how the boolean-subschema divergence above was found."""
+
+    def test_random_schemas_agree_with_the_reference(self):
+        rng = random.Random(SEED)
+        disagreements = []
+        for _ in range(1500):
+            schema = _random_schema(rng)
+            try:
+                ours = json_schema.Validator(schema)
+            except json_schema.SchemaError:
+                continue
+            reference = jsonschema.Draft202012Validator(schema)
+            disagreements += [(schema, value) for value in _RANDOM_VALUES
+                              if ours.is_valid(value) != reference.is_valid(value)]
+        self.assertEqual(disagreements[:3], [])
 
 
 class Errors(unittest.TestCase):

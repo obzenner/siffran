@@ -1,4 +1,4 @@
-"""A standard-library JSON Schema (Draft 2020-12) validator for exactly the keywords Empirica's shipped schemas use.
+"""A standard-library JSON Schema (Draft 2020-12) validator for exactly the keywords Empirica's runtime schemas use.
 
 Empirica runs as a bare ``python3`` on every host (hooks, bridges and the tool server), and nothing installs
 third-party packages for its users, so the runtime may import the standard library only (ADR-0074).
@@ -386,9 +386,9 @@ class Validator:
 
         Only applicators whose subschema is valid contribute, as the specification requires. ``top`` marks the schema
         that holds the ``unevaluatedProperties`` being computed: its own ``unevaluatedProperties`` is what is asked.
+        A boolean schema evaluates nothing: ``true`` is valid but produces no annotations, so
+        ``{"anyOf": [true], "unevaluatedProperties": false}`` still refuses every property.
         """
-        if schema is True:
-            return set(instance)
         if not isinstance(schema, dict):
             return set()
         names = {name for name in schema.get("properties", {}) if name in instance}

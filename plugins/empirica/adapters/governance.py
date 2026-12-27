@@ -283,7 +283,7 @@ def decision(answer: object, dialog: Mapping[str, Any], schema: Mapping[str, Any
             return Dismiss()
     try:
         json_schema.validate(content, {**schema, "additionalProperties": False})
-    except (TypeError, json_schema.SchemaError, json_schema.ValidationError):
+    except (TypeError, json_schema.ValidationError):  # a SchemaError is a programming error: it must raise
         return Dismiss()
     if confirmation:
         return Approve(_configuration(dialog, {})) if not content else Dismiss()

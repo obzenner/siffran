@@ -18,18 +18,29 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
-# BASE_PYTHON is the interpreter users' hosts run: a bare python3 with the standard library only (ADR-0074). It is
-# resolved here, from the PATH make started with, before the dev venv is put in front of it below: a later bare
-# `python3` is the venv's. PYTHON runs the checks and tests: `python3`, which is the locked dev interpreter once
-# `make dev-install` has built .venv (the tests use jsonschema as the reference validator, and Hypothesis). That the
-# runtime needs nothing but the standard library, down to the floor, is proven by empirica-runtime-check on
-# BASE_PYTHON and FLOOR_PYTHON, not by which Python the tests run on. FLOOR_PYTHON is a Python at the floor: stock
-# macOS /usr/bin/python3 is 3.9; elsewhere give a uv-managed one (FLOOR_PYTHON="$$(uv python find 3.9)").
+# HOST_PATH is the PATH the outermost make started with, before the dev venv is put in front of it below. It is exported,
+# so a nested make (every `make check` suite is one) and a host launched by claude-dev/pi-dev see the user's PATH, not
+# the venv's.
+ifeq ($(origin HOST_PATH),undefined)
+export HOST_PATH := $(PATH)
+endif
+# BASE_PYTHON is the interpreter users' hosts run: the python3 on HOST_PATH, with the standard library only (ADR-0074).
+# PYTHON runs the checks and tests: `python3`, which is the locked dev interpreter once `make dev-install` has built
+# .venv (the tests use jsonschema as the reference validator, and Hypothesis). That the runtime needs nothing but the
+# standard library, down to the floor, is proven by empirica-runtime-check on BASE_PYTHON and FLOOR_PYTHON, not by
+# which Python the tests run on.
 ifeq ($(origin BASE_PYTHON),undefined)
-BASE_PYTHON := $(shell command -v python3)
+BASE_PYTHON := $(shell PATH='$(HOST_PATH)'; export PATH; command -v python3)
 endif
 PYTHON ?= python3
-FLOOR_PYTHON ?= /usr/bin/python3
+# FLOOR_PYTHON is an interpreter at the floor, the version PYTHON_FLOOR in plugins/empirica/core/__init__.py names:
+# stock macOS /usr/bin/python3 when it is that version, else a uv-managed one (`uv python install $(FLOOR_VERSION)`).
+# Empty when neither exists.
+FLOOR_VERSION := $(shell sed -n 's/^PYTHON_FLOOR = (\([0-9]*\), \([0-9]*\)).*/\1.\2/p' plugins/empirica/core/__init__.py)
+ifeq ($(origin FLOOR_PYTHON),undefined)
+FLOOR_PYTHON := $(shell for p in /usr/bin/python3 "$$(uv python find --no-project --managed-python $(FLOOR_VERSION) 2>/dev/null)"; do \
+	[ -x "$$p" ] && [ "$$("$$p" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" = "$(FLOOR_VERSION)" ] && { echo "$$p"; break; }; done)
+endif
 BACKEND ?= docker
 PLUGINS_DIR := plugins
 SCRIPTS := scripts
@@ -77,7 +88,9 @@ EMPIRICA_UI := $(PLUGINS_DIR)/empirica/ui
 VENV := $(CURDIR)/.venv
 DEV_PYTHON := $(VENV)/bin/python
 # Once `make dev-install` has made it, the dev environment comes first on every recipe's PATH, so `python3` (and a
-# child process that runs `python3`, such as a host bridge) is the locked interpreter, never whatever the system has.
+# child process that runs `python3`, such as a host bridge under test) is the locked interpreter, never whatever the
+# system has. Real hosts launched by claude-dev/pi-dev get HOST_PATH instead. This is decided when make reads the
+# Makefile, so on a fresh clone run `make dev-install` on its own before the checks, not in the same invocation.
 ifneq ($(wildcard $(DEV_PYTHON)),)
 export PATH := $(VENV)/bin:$(PATH)
 endif
@@ -168,7 +181,7 @@ check-core: empirica-author-view-golden empirica-governance-dialog-golden empiri
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_LOCATION_TESTS)
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_PUBLIC_TOOLS_TESTS)
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_author_view
-	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_json_schema
+	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_json_schema
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_context_economy
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_hitl_document
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_evidence_document_binding
@@ -332,7 +345,7 @@ empirica-host-integration: empirica-activation-lifecycle-check empirica-governan
 test: check ## Alias for the complete fast contributor gate, including validator unit tests
 
 .PHONY: lint
-lint: ## Lint Python hooks, tests, and scripts (the locked ruff in .venv, rules from pyproject.toml; fails when ruff is missing unless EMPIRICA_ALLOW_SKIP=1)
+lint: ## Lint Python hooks, tests, and scripts (ruff, rules from pyproject.toml: the locked one in .venv after make dev-install, else ruff on PATH; fails when ruff is missing unless EMPIRICA_ALLOW_SKIP=1)
 	@printf '$(BOLD)==> lint$(RESET)\n'
 	@if command -v ruff >/dev/null 2>&1; then \
 		ruff check $(PLUGINS_DIR) lib $(SCRIPTS); \
@@ -426,17 +439,19 @@ vendor-check: ## Verify Empirica's obligation and runtime-contract vendor copies
 
 .PHONY: activation-check
 .PHONY: empirica-runtime-check
-empirica-runtime-check: ## Check the runtime starts on a bare python3 and on FLOOR_PYTHON (default /usr/bin/python3, the 3.9 floor) with the standard library only: every module imports, every import is stdlib, every entry point starts, and below the floor one line says why (fails without a floor interpreter unless EMPIRICA_ALLOW_SKIP=1)
+empirica-runtime-check: ## Check the runtime starts on the host python3 (BASE_PYTHON) and on a Python at the floor (FLOOR_PYTHON: stock macOS /usr/bin/python3 or a uv-managed one, found by version) with the standard library only: every module imports, every import is stdlib, every entry point starts, and below the floor one line says why (fails without a floor interpreter unless EMPIRICA_ALLOW_SKIP=1; `uv python install` the floor version to get one)
 	@printf '$(BOLD)==> empirica runtime: standard library only, at the Python floor$(RESET)\n'
-	@if command -v "$(FLOOR_PYTHON)" >/dev/null 2>&1; then \
-		$(BASE_PYTHON) $(SCRIPTS)/check_runtime_python.py --require-floor "$(BASE_PYTHON)" "$(FLOOR_PYTHON)"; \
+	@if [ -z "$(BASE_PYTHON)" ]; then \
+		printf 'error: no python3 on PATH (the host interpreter the runtime check runs on; set BASE_PYTHON=)\n' >&2; exit 1; fi
+	@if [ -n "$(FLOOR_PYTHON)" ]; then \
+		"$(BASE_PYTHON)" $(SCRIPTS)/check_runtime_python.py --require-floor "$(BASE_PYTHON)" "$(FLOOR_PYTHON)"; \
 	elif [ "$${EMPIRICA_ALLOW_SKIP:-}" = 1 ]; then \
-		printf '$(DIM)note: no floor interpreter at FLOOR_PYTHON=$(FLOOR_PYTHON) — floor explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
-		$(BASE_PYTHON) $(SCRIPTS)/check_runtime_python.py "$(BASE_PYTHON)"; \
+		printf '$(DIM)note: no Python $(FLOOR_VERSION) found — floor explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
+		"$(BASE_PYTHON)" $(SCRIPTS)/check_runtime_python.py "$(BASE_PYTHON)"; \
 	else \
-		printf 'error: no floor interpreter at FLOOR_PYTHON=$(FLOOR_PYTHON) (give a Python 3.9, or set EMPIRICA_ALLOW_SKIP=1 to skip the floor explicitly)\n' >&2; exit 1; \
+		printf 'error: no Python $(FLOOR_VERSION) found: neither /usr/bin/python3 nor a uv-managed one is that version (run `uv python install $(FLOOR_VERSION)`, give FLOOR_PYTHON=, or set EMPIRICA_ALLOW_SKIP=1 to skip the floor explicitly)\n' >&2; exit 1; \
 	fi
-	@$(BASE_PYTHON) $(SCRIPTS)/tests/test_check_runtime_python.py
+	@"$(BASE_PYTHON)" $(SCRIPTS)/tests/test_check_runtime_python.py
 
 activation-check: ## Verify Empirica runtime isolation and thin Claude hook activation
 	@printf '$(BOLD)==> empirica activation$(RESET)\n'
@@ -448,7 +463,7 @@ activation-check: ## Verify Empirica runtime isolation and thin Claude hook acti
 .PHONY: dev-install dev-python
 dev-install: ## Install the dev Python (.python-version, uv-managed) and the locked dev tools (pyproject.toml group dev, uv.lock: Hypothesis, jsonschema, mutmut with whatthepatch, ruff) into the gitignored .venv with uv
 	@printf '$(BOLD)==> syncing the dev environment into .venv (uv)$(RESET)\n'
-	@uv sync --quiet --locked
+	@UV_PROJECT_ENVIRONMENT=$(VENV) uv sync --quiet --locked
 	@touch $(VENV)/installed
 
 ui-deps:
@@ -733,11 +748,13 @@ doctor: ## empirica preflight: report baseline host capability without inference
 CLAUDE ?= claude
 # Dev sessions run `make` themselves. Command-line make variables (ARGS=...) are exported to children,
 # so without this an author's `make check-static` inherits the launcher's ARGS and fails.
-DEV_CHILD_ENV := env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u ARGS
+# A launched host gets the user's PATH (HOST_PATH), not the dev venv's: its hooks, bridges and MCP servers run on the host
+# python3, as they do for users (ADR-0074).
+DEV_CHILD_ENV := env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u ARGS PATH="$(HOST_PATH)"
 .PHONY: claude-dev
 claude-dev: ## Run interactive Claude from this checkout: CLAUDE=/path/to/claude [ARGS="--debug-file ..."]
 	@command -v "$(CLAUDE)" >/dev/null 2>&1 || { printf 'claude-dev: executable not found (set CLAUDE=/path/to/claude)\n' >&2; exit 2; }
-	@$(DEV_CHILD_ENV) $(CLAUDE) --plugin-dir "$(CURDIR)/plugins/empirica" --plugin-dir "$(CURDIR)/plugins/methodologist" $(ARGS)
+	@$(DEV_CHILD_ENV) "$(CLAUDE)" --plugin-dir "$(CURDIR)/plugins/empirica" --plugin-dir "$(CURDIR)/plugins/methodologist" $(ARGS)
 
 PI ?= pi
 .PHONY: pi-dev
@@ -745,7 +762,7 @@ pi-dev: node_modules ## Run Pi with this checkout override: PI=/path/to/pi [ARGS
 	@command -v $(PI) >/dev/null 2>&1 || { printf 'pi-dev: `$(PI)` not found on PATH (set PI=/path/to/pi)\n' >&2; exit 2; }
 	@test -f .pi/settings.json || { printf 'pi-dev: .pi/settings.json is missing (it is committed; restore it)\n' >&2; exit 2; }
 	@printf '$(BOLD)==> dev pi$(RESET) siffran from %s (project override); answer YES if pi asks to trust this folder\n' "$(CURDIR)"
-	@$(DEV_CHILD_ENV) $(PI) $(ARGS)
+	@$(DEV_CHILD_ENV) "$(PI)" $(ARGS)
 
 # Canary: dogfood a pushed PR branch inside a REAL project, not inside siffran. Installs the branch
 # as a project-local package there (project wins over the global install; identity is the repo URL,

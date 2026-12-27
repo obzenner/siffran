@@ -278,6 +278,9 @@ class RuntimeCapabilityTests(unittest.TestCase):
             "Docker Desktop's default socket": dict(
                 docker_desktop_runtime(), endpoint="unix:///var/run/docker.sock",
                 context="default"),
+            # Desktop's identity is refused even behind a Colima-shaped socket (a symlinked one).
+            "Docker Desktop behind a Colima socket": colima_runtime(
+                platform_name="Docker Desktop 4.38.0 (181591)", operating_system="Docker Desktop"),
             # The pre-existing identity check still runs first for a Colima-shaped socket.
             "Colima socket, non-Docker identity": colima_runtime(
                 platform_name="Podman Engine", operating_system="Fedora CoreOS"),
