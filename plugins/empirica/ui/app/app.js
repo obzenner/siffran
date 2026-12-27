@@ -48,7 +48,8 @@ const go = (filters) => placeHref({ ...work(place, filters), since: null });
 document.title = t("page.title");
 // the brand: the favicon's own file (the page's icon link, its one source), then the word
 $("bar").innerHTML = `<div class="flex flex-wrap items-center gap-x-m gap-y-xs">
-  <a class="flex items-baseline gap-xs" href="${placeHref({ ...parse(new URLSearchParams(), DEFAULTS) })}" data-home title="${t("app.readonly")}"><img class="size-m self-center" src="${esc(document.querySelector('link[rel="icon"]')?.href)}" alt=""><span class="text-s font-medium">${t("app.brand")}</span></a>
+  <a class="flex items-baseline gap-xs" href="${placeHref({ ...parse(new URLSearchParams(), DEFAULTS) })}" data-home><img class="size-m self-center" src="${esc(document.querySelector('link[rel="icon"]')?.href)}" alt=""><span class="text-s font-medium">${t("app.brand")}</span></a>
+  <span class="badge" data-variant="outline" title="${t("app.readonly")}" data-readonly>${t("app.readonly.badge")}</span>
   <nav class="flex items-center gap-3xs rounded-m border border-border p-3xs text-xs" aria-label="${t("switch.label")}" id="switch"></nav>
   <input id="search" type="search" class="input max-w-prose flex-1" autocomplete="off" placeholder="${t("search.placeholder")}" aria-label="${t("search.label")}" data-size="sm">
   <span id="status" class="ml-auto text-xs text-muted-foreground" aria-live="polite"></span>

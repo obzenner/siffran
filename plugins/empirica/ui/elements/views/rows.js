@@ -2,7 +2,7 @@
 // asked, how far its claims are, which attempt, the project, and for a run that needs a human which host). The core's
 // sentences, session paths and reason text are never here; they are in the sheet. Pure strings: the list renders hundreds
 // of these, so a row is not an element.
-import { ago, clip, count, esc, hostName, joined, num, stateHtml, t } from "../core/element.js";
+import { ago, clip, count, esc, hostName, joined, num, stateHtml, t, when } from "../core/element.js";
 import catalogue from "../../catalogue.json" with { type: "json" };
 
 /** A host's session id as a row shows it: its first `session_short` characters (a UUID's first group), the rest elided. */
@@ -31,9 +31,10 @@ export function rowHtml(r, ctx) {
   const host = asked ? `<span class="ev-optional hidden min-w-0 truncate md:inline" data-host${r.session ? ` title="${esc(r.session)}"` : ""}>${joined(r.host === null ? "" : hostName(r.host), esc(shortId(r.session ?? "")))}</span>` : "";
   // an attempt after the first says so on every row, so attempts at one run never read as unrelated runs
   const attempt = r.generation > 1 ? `<span class="shrink-0" data-attempt-badge>${t("row.attempt.short", { at: r.generation })}</span>` : "";
-  // the time column is a fixed width: a time not recorded is a short word there, the whole sentence in its title
+  // the time column is a fixed width and relative: its title is the exact moment (or that none was recorded)
   const at = asked ? r.asked_at : r.updated, short = typeof at === "number" ? ago(at, ctx.now) : t("time.unknown.short");
-  const time = asked ? t("row.asked", { when: short }) : short, full = asked ? t("row.asked", { when: ago(at, ctx.now) }) : ago(at, ctx.now);
+  const exact = typeof at === "number" ? when(at) : t("time.unknown");
+  const time = asked ? t("row.asked", { when: short }) : short, full = asked ? t("row.asked", { when: exact }) : exact;
   return `<li data-row="${esc(r.key)}" data-id="${r.id}" class="border-b border-border">
     <a class="ev-row flex h-row flex-col justify-center gap-3xs px-s hover:bg-muted" href="${esc(ctx.href(r.id))}" data-run="${r.id}" ${ctx.open === r.id ? 'aria-current="true"' : ""} ${ctx.here === r.id ? "" : 'tabindex="-1"'}>
       <span class="flex min-w-0 items-center gap-s"><span class="min-w-0 flex-1 truncate font-prose text-m" data-goal>${goal}</span><span class="w-time shrink-0 overflow-hidden text-ellipsis whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground" title="${esc(full)}" data-time>${esc(time)}</span></span>

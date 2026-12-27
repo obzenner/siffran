@@ -47,6 +47,8 @@ function families(states, cat, enums) {
     "effect.*": of("effect", enums.effect),
     "flag.*": of("flag", enums.flag),
     "chip.flag.*": of("chip.flag", enums.flag),
+    "chip.title.*": of("chip.title", enums.flag),
+    "chip.window.*": of("chip.window", [...cat.periods, "since"]),
     "period.*": of("period", cat.periods),
     "filter.*": of("filter", cat.filters),
     "record.class.*": of("record.class", enums.record_class),

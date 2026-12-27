@@ -97,8 +97,8 @@ each source as the server says it serves it (`/api/about`: your store, a generat
   has no time either and is counted as not read), then the **groups**: runs by standing, **Needs a human** first, each capped with *Show all*.
 - **Work view:** one row per run, filtered and counted by the observer, drawn a window at a time (never more than
   `max_rows` row nodes, whatever the list holds) and read in pages. Chips say which filters made the list and remove them.
-  A row is two lines (V3, `spacing.row` tall): the goal (in the prose face) and the time, then the standing as glyph and
-  word (under a group's heading, which names it, the glyph alone: **Aa** or `?` puts its word beside it), what a human is
+  A row is two lines (V3, `spacing.row` tall): the goal (in the prose face) and the time (relative; the exact moment in its title), then the standing as glyph and
+  word (under a group's heading, which names it, the glyph alone: **Words** or `?` puts its word beside it), what a human is
   asked, how far its claims are (the line's `progress`, the core's counts: a square per claim, the approved filled, while
   there are at most `row_meter_max`, and "2 of 5 claims"), an attempt after the first ("Attempt 2"), the project (not in
   one project's list) and, for a run filed under Needs a human, its host and session (its id's first `session_short`
@@ -135,7 +135,7 @@ each source as the server says it serves it (`/api/about`: your store, a generat
   (PR 17 §4: every machine value the sheet shows — a digest, an `er2:` handle, a run key, a path, a session id, a source
   URL — is the one identifier atom: `.ev-id`, its short form from `app/identifiers.js` (`shortIdentifier`, the caps in
   `catalogue.json`), mono on a muted chip, one notch smaller, never the prose colour, the exact value in its `title`
-  and on `ev-copy`. A label is never glued to its value; a digest inside prose — an audit finding — becomes the atom with
+  (when the short form is not already all of it) and on `ev-copy`. A label is never glued to its value; a digest inside prose — an audit finding — becomes the atom with
   a quiet Copy, revealed on hover or focus, formatting only. Copy sits on the run key under About, the qualification
   and execution identities, the session locator, each decision's document digest and path, each research source URL,
   each spike or artifact digest shown and the claim id in a claim row — never on prose, counts or labels.)
@@ -164,8 +164,14 @@ zooms in, `−` steps out. Typing in a field is never a command (`app/keys.js`).
 ## Words, states and icons
 
 - Nothing past or future names the viewer: "a human", never "you". The ask is the core's `who` and `where`, once.
-- A state is a **glyph and its word** (`copy/en.json`, `<domain>.<value>.label`); in a list the word is the glyph's title and
-  its name for screen readers, and the person can ask for it beside every glyph. Glyphs carry motion only for states that are
+- A state is a **glyph and its word** (`copy/en.json`, `<domain>.<value>.label`); where the glyph stands alone the word is
+  its title and its name for screen readers, and the person can ask for it beside every glyph (**Words**).
+- **A tooltip says what the screen does not** (V3): the whole of a value shown short (a session id, a digest, a cut goal or
+  claim, a name that truncates: `make ui-browser` fails on clipped text with no title), the exact moment of a relative time, the facts of a mark with no words (a calendar cell, a claim node, an
+  attempt), the whole sentence behind a short label (**Read-only**, a Universe chip: its count, its window and what
+  selecting does), or a cryptic control's purpose. Never the visible words again: a word on screen takes no title, and an
+  inner title would hide an outer one's explanation. A tooltip is never the only place a fact lives; the header's
+  **Read-only** badge is the sentence's visible half. Glyphs carry motion only for states that are
   not over (a run still asking breathes), and only when the person accepts motion.
 - `states.json` gives each contract value a tone, an icon and a copy prefix. **The value lists are generated**:
   `enums.json` comes from the contract's schemas (`make ui-enums`); `tests/contract.test.mjs` regenerates it and fails

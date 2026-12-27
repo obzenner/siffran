@@ -665,7 +665,7 @@ test("ev-universe at a run's zoom fades every island and every other mark to the
   assert.ok(!drawn.some((d) => d[0] === "=globalAlpha" && d[1] === G.graph_dim));
 });
 
-test("ev-universe's crumbs: the store whole, then the island, then the run's goal, each a link up, the whole path in the title", () => {
+test("ev-universe's crumbs: the store whole, then the island, then the run's goal, each a link up, the cut goal whole in its title", () => {
   const key = Object.keys(sheets).find((x) => (sheets[x].row.claims ?? []).length > 1 && summary.marks.id.includes(sheets[x].row.id));
   const s = sheets[key], i = summary.marks.id.indexOf(s.row.id), p = summary.projects[summary.marks.project[i]], all = plain("universe.all", { n: summary.coverage.runs });
   const crumbs = (el) => [...el.querySelectorAll("[data-crumb]")].map((c) => [c.dataset.crumb, text(c), c.getAttribute("href")]);
@@ -673,12 +673,12 @@ test("ev-universe's crumbs: the store whole, then the island, then the run's goa
   document.body.innerHTML = "";
   const z = universe({ zoom: p.id });
   assert.deepEqual(crumbs(z), [["store", all, href({ zoom: null, run: null, claim: null })], ["project", p.label, href({ zoom: p.id, run: null, claim: null })]]);
-  assert.equal(z.querySelector("[data-crumbs]").title, `${all} › ${p.label}`);
+  assert.equal(z.querySelector("[data-crumbs]").title, "", "no title repeating crumbs already on screen");
   document.body.innerHTML = "";
   const r = universe({ run: s.row.id }, { sheet: s });
   assert.deepEqual(crumbs(r).map((c) => c[0]), ["store", "project", "run"], "the run's island from its mark, not the place's zoom");
   assert.equal(crumbs(r)[1][1], p.label);
-  assert.equal(r.querySelector("[data-crumbs]").title, `${all} › ${p.label} › ${s.row.goal}`);
+  assert.equal(r.querySelector('[data-crumb="run"]').title, s.row.goal, "the run's goal, cut in the crumb, whole in its title");
   assert.equal(r.querySelectorAll("[data-crumbs] > span[aria-hidden]").length, 2, "a separator between crumbs");
   document.body.innerHTML = "";
   assert.ok(text(universe({ run: s.row.id }, { sheet: null }).querySelector('[data-crumb="run"]')).startsWith(s.row.id.slice(0, 6)), "no sheet yet: the run's id");

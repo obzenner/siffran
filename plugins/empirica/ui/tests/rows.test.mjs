@@ -6,7 +6,7 @@ import { test } from "vitest";
 import fc from "fast-check";
 globalThis.HTMLElement ??= class {};
 const { claimsMeter, rowHtml, windowHtml } = await import("../elements/views/rows.js");
-const { ago, esc, stateHtml, t } = await import("../elements/core/element.js");
+const { ago, esc, stateHtml, t, when } = await import("../elements/core/element.js");
 const copy = (await import("../copy/en.json", { with: { type: "json" } })).default;
 const enums = (await import("../enums.json", { with: { type: "json" } })).default;
 const catalogue = (await import("../catalogue.json", { with: { type: "json" } })).default;
@@ -59,12 +59,13 @@ test("a host's session id is its short form on the row, the whole id in its titl
   assert.equal(catalogue.session_short, 8);
 });
 
-test("the time is when it was asked for a run asking, else when it was last updated", () => {
+test("the time is when it was asked for a run asking, else when it was last updated; its title the exact moment", () => {
   fc.assert(fc.property(line, (r) => {
     const asked = r.standing === "needs_human" && r.ask !== null;
-    const at = asked ? r.asked_at : r.updated, when = typeof at === "number" ? ago(at, NOW) : t("time.unknown.short");
-    assert.equal(timePart(rowHtml(r, ctx())), esc(asked ? t("row.asked", { when }) : when));
-    assert.equal(timeTitle(rowHtml(r, ctx())), esc(asked ? t("row.asked", { when: ago(at, NOW) }) : ago(at, NOW)), "the whole time in its title");
+    const at = asked ? r.asked_at : r.updated, rel = typeof at === "number" ? ago(at, NOW) : t("time.unknown.short");
+    assert.equal(timePart(rowHtml(r, ctx())), esc(asked ? t("row.asked", { when: rel }) : rel));
+    const exact = typeof at === "number" ? when(at) : t("time.unknown");
+    assert.equal(timeTitle(rowHtml(r, ctx())), esc(asked ? t("row.asked", { when: exact }) : exact), "the exact moment in its title, not the relative time again");
   }), RUNS);
   const r = { id: "a".repeat(12), key: "k", standing: "needs_human", ask: asks[0], goal: "g", host: null, session: null, generation: 1, progress: null, project_label: "p", asked_at: NOW / 1000 - 7200, updated: NOW / 1000 - 60 };
   assert.equal(timePart(rowHtml(r, ctx())), esc(t("row.asked", { when: ago(NOW / 1000 - 7200, NOW) })));
@@ -77,7 +78,7 @@ test("a time not recorded is a short word in the fixed time column, the whole se
   const r = { id: "a".repeat(12), key: "k", standing: "needs_human", ask: asks[0], goal: "g", host: null, session: null, generation: 1, progress: null, project_label: "p", asked_at: null, updated: null };
   const html = rowHtml(r, ctx());
   assert.equal(timePart(html), esc(t("row.asked", { when: t("time.unknown.short") })));
-  assert.equal(timeTitle(html), esc(t("row.asked", { when: t("time.unknown") })));
+  assert.equal(timeTitle(html), esc(t("row.asked", { when: t("time.unknown") })), "no time: the title says so in words");
   assert.ok(timePart(html).length <= "asked 10 days ago".length, "no longer than a relative time");
   assert.ok(timePart(rowHtml({ ...r, standing: "proven" }, ctx())) === esc(t("time.unknown.short")));
 });

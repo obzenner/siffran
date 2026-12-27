@@ -39,13 +39,13 @@ test("every long machine value keeps the part that says what it is: a handle kep
   assert.equal(shortIdentifier(shortUrl), shortUrl, "a URL already short is left exactly");
 });
 
-test("identifierChip shows the short form, holds the exact value in its title, and marks the atom", () => {
+test("identifierChip shows the short form, holds the exact value in its title when shortened, and marks the atom", () => {
   const chip = identifierChip(DIGEST);
   assert.match(chip, new RegExp(`class="ev-id[^"]*"`), "one identifier atom class");
   assert.match(chip, new RegExp(`title="${DIGEST}"`), "the exact value is the hover");
   assert.ok(chip.includes(shortIdentifier(DIGEST)), "the short form is what is read");
   const plain = identifierChip("C0");
-  assert.ok(plain.includes("C0") && plain.includes('title="C0"'), "a short value needs no shortening, always a title");
+  assert.ok(plain.includes("C0") && !plain.includes("title="), "a value shown whole needs no title: it would only repeat it");
 });
 
 test("prose escapes the text unchanged and turns sha256 tokens into copyable identifier atoms — full digests and shortened ones, formatting only", () => {
