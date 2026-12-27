@@ -21,11 +21,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # noqa: E402  (tests run from anywhere)
 
-import jsonschema  # noqa: E402
 
 from application.v2 import compose
 from application import protocol
-from core import confirmation, hitl
+from core import confirmation, hitl, json_schema
 from core.evaluation import artifact
 from core.projection import project_runview
 from governance_setup import (TEST_INVOCATION, approve_current, sized_configure_run)  # noqa: E402
@@ -443,7 +442,7 @@ class EvidenceLegBindingTests(unittest.TestCase):
         refused = self.present(key=key, receipt="private", digest=None)
         self.assertEqual(refused["reasons"][0]["code"], "evidence.document_mismatch")
         # the public wire schema itself cannot carry it: block is additionalProperties:false
-        with self.assertRaises(jsonschema.ValidationError):
+        with self.assertRaises(json_schema.ValidationError):
             protocol.schema_validator("response", "block").validate(refused)
         for command in ({"type": "EvaluateRun", "run_id": self.run_id, "intent": "report_convergence"},
                         {"type": "GetRun", "run_id": self.run_id},

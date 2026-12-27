@@ -411,7 +411,7 @@ async function wired(answer: (revision: number) => Result) {
   let revision = 0;  // a change of what the core projects of the run's work (research recorded, a claim approved)
   const pi = new FakePi();
   const requests: Request[] = [];
-  createEmpiricaExtension({
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }),
     dispatch: (request) => { requests.push(request); return { ...envelope(request.command.type === "StartRun" ? ({ type: "Allow", converged: false,
       run: { id: HANDLE, status: "active", spike_backend: { kind: "spikes_unavailable" } } } as never) : answer(revision)), request_id: request.request_id }; },
     deriveSelector: () => ({ project: "p", session: "s" }),
@@ -470,7 +470,7 @@ test("A11d: an exhausted budget the core offers to raise continues interactive a
 test("EHB-STOP-29: a converged run and no run append nothing", async () => {
   assert.equal(await (await wired(() => CONVERGED)).settle(), undefined);
   const none = new FakePi();
-  createEmpiricaExtension({ dispatch: () => { throw new Error("no run: no evaluation"); }, deriveSelector: () => ({ project: "p", session: "s" }),
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }), dispatch: () => { throw new Error("no run: no evaluation"); }, deriveSelector: () => ({ project: "p", session: "s" }),
     privateIngress: async () => ({}) as never, ownerEnv: {}, resolveAuditContract: async () => { throw new Error("n/a"); } })(none);
   assert.equal(await (none.handlers.get("agent_before_settle") as (e: unknown, c: unknown) => Promise<unknown>)({ entries: [], continue: false }, fakeCtx("/work")), undefined);
 });

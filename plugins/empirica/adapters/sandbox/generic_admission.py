@@ -26,14 +26,14 @@ class DockerObservationError(ValueError):
     pass
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RawStreamObservation:
     data: bytes
     bytes_seen: int
     sha256: str
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RawProcessObservation:
     argv: tuple[str, ...]
     process_group_owned: bool
@@ -45,7 +45,7 @@ class RawProcessObservation:
     stderr: RawStreamObservation
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RawAttachObservation:
     process: RawProcessObservation
     natural_exit: bool
@@ -53,14 +53,14 @@ class RawAttachObservation:
     exit_code: int | None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class StaticContainerObservation:
     full_id: str
     realization_digest: str
     network_mode: str
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class TerminalContainerObservation:
     status: str
     running: bool
@@ -76,7 +76,7 @@ class TerminalContainerObservation:
         return spike_plan.natural_verdict(self.exit_code)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class NetworkMembershipObservation:
     full_id: str
     attached_container_ids: tuple[str, ...]

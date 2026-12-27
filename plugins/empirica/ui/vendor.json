@@ -1,17 +1,11 @@
 {
-  "$description": "What scripts/vendor.mjs copies into vendor/ (UI.md, Tokens, styles, vendor). Versions come from package-lock.json. Fonts: the weights tokens.json names (weight: 300 body, 400 medium, 500 semibold), nothing heavier. `lucide.stroke_width` is the sprite's line width (V2 thinned it from Lucide's 2). `idiomorph.module` is the package's ES-module build, vendored as is (0BSD, its LICENSE beside it).",
+  "$description": "What scripts/vendor.mjs copies into vendor/ (UI.md, Tokens, styles, vendor). Versions come from package-lock.json. Fonts: the weights tokens.json names (weight: 400 body, 500 medium and semibold), nothing heavier; IBM Plex Mono for every word and number, IBM Plex Sans for prose (the `prose` family). Each font package's licence is copied beside its files (`font_licences`). `lucide.stroke_width` is the sprite's line width (V2 thinned it from Lucide's 2). `idiomorph.module` is the package's ES-module build, vendored as is (0BSD, its LICENSE beside it).",
   "basecoat": {
     "styles": [
       "nova"
     ]
   },
   "fonts": [
-    {
-      "family": "IBM Plex Mono",
-      "package": "@fontsource/ibm-plex-mono",
-      "file": "ibm-plex-mono-latin-300-normal.woff2",
-      "weight": "300"
-    },
     {
       "family": "IBM Plex Mono",
       "package": "@fontsource/ibm-plex-mono",
@@ -23,6 +17,18 @@
       "package": "@fontsource/ibm-plex-mono",
       "file": "ibm-plex-mono-latin-500-normal.woff2",
       "weight": "500"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "package": "@fontsource/ibm-plex-sans",
+      "file": "ibm-plex-sans-latin-400-normal.woff2",
+      "weight": "400"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "package": "@fontsource/ibm-plex-sans",
+      "file": "ibm-plex-sans-latin-500-normal.woff2",
+      "weight": "500"
     }
   ],
   "lucide": {
@@ -30,5 +36,9 @@
   },
   "idiomorph": {
     "module": "dist/idiomorph.esm.js"
+  },
+  "font_licences": {
+    "@fontsource/ibm-plex-mono": "LICENSE",
+    "@fontsource/ibm-plex-sans": "LICENSE-ibm-plex-sans"
   }
 }

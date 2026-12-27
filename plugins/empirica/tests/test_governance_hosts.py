@@ -999,7 +999,7 @@ class GovernanceHostTests(unittest.TestCase):
         result = self.service.dispatch({
             "protocol": "empirica/v2", "request_id": "removed-dispatch",
             "command": {"type": "ObserveAction", "run_id": self.run,
-                        "action": {"kind": "dispatch", "target": "codex"}},
+                        "action": {"kind": "dispatch", "target": "other-host"}},
         })["result"]
         self.assertEqual(result, {"type": "Fault", "code": "invalid_request",
                                   "fail_direction": "closed"})
@@ -1031,16 +1031,12 @@ class GovernanceHostTests(unittest.TestCase):
         self.assertEqual(self.propose()["result"]["structuredContent"]["type"], "Block")
         self.assertEqual(self.sent[-1]["error"]["code"], -32000)
 
-    def test_no_capability_url_only_and_codex_are_unavailable(self):
+    def test_no_capability_and_url_only_are_unavailable(self):
         self.initialize({"elicitation": {"url": {}}})
         self.assertEqual(self.propose()["result"]["structuredContent"]["reasons"][0]["code"], "governance.approval_unavailable")
         self.assertEqual(self.sent, [])
         run = self.dispatch({"type": "GetRun", "run_id": self.run})["result"]["run"]
         self.assertEqual(run["governance"]["interactions_remaining"], {"proposal": 3, "total": 128})
-        self.mediator.profile = host_profile_id("codex-cli")
-        self.mediator.elicit = self.session.elicit
-        self.assertEqual(self.propose()["result"]["structuredContent"]["type"], "Block")
-        self.assertEqual(self.sent, [])
 
     def test_stdio_subprocess_correlated_approval_reaches_real_git_backed_service(self):
         import os

@@ -154,7 +154,7 @@ class PublicToolContractTests(unittest.TestCase):
         for action in (
             {"kind": "child_reserve", "purpose": "audit", "role_profile": "forged",
              "execution": "foreground"},
-            {"kind": "dispatch", "target": "codex"},
+            {"kind": "dispatch", "target": "other-host"},
             {"kind": "evidence_leaf", "trusted": {}},
             {"kind": "attribution", "trusted": {}},
             {"kind": "child_event", "trusted": {}},
@@ -174,7 +174,7 @@ class PublicToolContractTests(unittest.TestCase):
                  for row in observe["inputSchema"]["properties"]["action"]["oneOf"]}
         self.assertNotIn("dispatch", kinds)
         result = tools.call(
-            "empirica_observe", {"run_id": "r", "action": {"kind": "dispatch", "target": "codex"}})
+            "empirica_observe", {"run_id": "r", "action": {"kind": "dispatch", "target": "other-host"}})
         self.assertTrue(result["isError"])
         self.assertEqual(self.requests, [])
 
@@ -217,7 +217,7 @@ class PublicToolContractTests(unittest.TestCase):
         self.assertTrue(result["isError"])
         self.assertIn("unavailable", result["content"][0]["text"].lower())
 
-    def test_real_bridge_get_contract_renders_the_spike_limits_for_claude_and_codex(self):
+    def test_real_bridge_get_contract_renders_the_spike_limits_for_claude(self):
         from unittest import mock
         from adapters.public_tools import PublicTools
 
@@ -226,7 +226,7 @@ class PublicToolContractTests(unittest.TestCase):
         isolated = mock.patch.dict(os.environ, {"EMPIRICA_HOME": home.name})
         isolated.start()
         self.addCleanup(isolated.stop)
-        for profile in (CLAUDE_PROFILE, host_profile_id("codex-cli")):
+        for profile in (CLAUDE_PROFILE,):
             with self.subTest(profile=profile):
                 tools = PublicTools(profile)
                 section = tools.call("empirica_read", {
@@ -329,12 +329,9 @@ class McpTransportTests(unittest.TestCase):
             profile_from_environment({"CLAUDE_PLUGIN_ROOT": "/plugin"}),
             CLAUDE_PROFILE,
         )
-        self.assertEqual(
-            profile_from_environment({"PLUGIN_ROOT": "/plugin"}),
-            host_profile_id("codex-cli"),
-        )
-        with self.assertRaises(ValueError):
-            profile_from_environment({})
+        for env in ({}, {"PLUGIN_ROOT": "/plugin"}):  # only CLAUDE_PLUGIN_ROOT names a host; nothing is guessed
+            with self.assertRaises(ValueError):
+                profile_from_environment(env)
 
     def test_initialize_uses_the_latest_revision_supported_by_claude_code(self):
         from adapters.mcp_server import handle_message
@@ -365,7 +362,7 @@ class McpTransportTests(unittest.TestCase):
         )
 
     def test_mcp_runview_wire_contains_only_rendered_text(self):
-        """Claude/Codex must not receive a duplicate JSON RunView via structuredContent."""
+        """Claude must not receive a duplicate JSON RunView via structuredContent."""
         from adapters.mcp_server import handle_message
         from adapters.public_tools import PublicTools
 

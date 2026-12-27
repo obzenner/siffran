@@ -22,8 +22,9 @@ ROOTS_START, ROOTS_END = "<!-- implementation-roots -->", "<!-- /implementation-
 #: Where an absolute Python import is looked up: the plugin root, then ``adapters/`` for the one path shim
 #: (``adapters/pi/bridge.py`` puts ``adapters/`` on ``sys.path`` and imports ``bridge``).
 PYTHON_SEARCH = ("", "adapters")
-#: The third-party distributions the plugin runtime imports: installed, outside the plugin tree, not bound.
-PYTHON_EXTERNAL = frozenset({"jsonschema", "referencing"})
+#: The third-party distributions the plugin runtime imports: none. The runtime imports the standard library only
+#: (ADR-0074; ``make empirica-runtime-check`` proves it on a clean interpreter), so any other import must be a file.
+PYTHON_EXTERNAL: frozenset[str] = frozenset()
 #: Python dynamic loading is refused outright: any import of these modules and any use of these names.
 PYTHON_DYNAMIC = frozenset({"__import__", "importlib", "runpy"})
 #: The TypeScript lines that use ``createRequire`` or a non-literal ``import()``, by (file, stripped line), each of

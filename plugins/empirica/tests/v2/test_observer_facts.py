@@ -431,6 +431,26 @@ class AutoDecisionStandingTests(unittest.TestCase):
         self.assertEqual(self.standings(b, run)[0], {"C1": "approved", "C2": "decided_by_author"})
 
 
+class CopiedSourceDocumentTests(unittest.TestCase):
+    """A run copied at volume (``ScaleSource``, ``DemoSource``: ``make ui-dev``, the browser journeys) reads its decision
+    documents as the run it copies does. Without that read the observer serves the bare ``{digest}`` placeholder, which the
+    contract (``run.schema.json``: digest, status, path, body) refuses and the sheet cannot draw: every run with a decision
+    stayed "Loading the run…" in the demo."""
+
+    def test_every_decision_document_a_copied_run_serves_is_resolved(self):
+        store = build_demo_store(24)
+        for source in (ScaleSource(store, 40, projects=4), DemoSource(store, 80, now=T0 + 90 * 86400)):
+            observer, seen = Observer(source), 0
+            for row in observer.rows():
+                sheet = observer.sheet(row["key"])
+                for d in (sheet or {}).get("decisions") or ():
+                    if d["document"] is not None:
+                        seen += 1
+                        self.assertEqual(set(d["document"]), {"digest", "status", "path", "body"}, row["key"])
+            with self.subTest(source=type(source).__name__):
+                self.assertGreater(seen, 0, "the store holds decisions with a bound document")
+
+
 class CleanDemoStoreTests(unittest.TestCase):
     """``make readme-image``'s store (``DemoSource(..., clean=True)``): the demo without its hard cases, no run read in
     part or not at all and no unnamed project, every other run as the default demo has it; the default keeps both."""

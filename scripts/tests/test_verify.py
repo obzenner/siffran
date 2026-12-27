@@ -164,10 +164,23 @@ class LockTests(Unscheduled):
     """dev-install and ui-install are skipped while their lockfile is the one they last passed with."""
 
     def test_the_locked_installs_are_dev_install_and_ui_install_their_record_inside_what_they_install(self):
-        self.assertEqual(verify.LOCKS, {"dev-install": ("requirements-dev.txt", ".venv/.verify-lock.sha256"),
+        self.assertEqual(verify.LOCKS, {"dev-install": (("uv.lock", ".python-version"), ".venv/.verify-lock.sha256"),
                                         "ui-install": ("plugins/empirica/ui/package-lock.json", "plugins/empirica/ui/node_modules/.verify-lock.sha256")})
         for name, (lock, _) in verify.LOCKS.items():
-            self.assertTrue((ROOT / lock).is_file(), lock)
+            for path in (lock,) if isinstance(lock, str) else lock:
+                self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_a_lock_of_several_files_changes_when_any_of_them_does(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / "a").write_text("1")
+            (root / "b").write_text("1")
+            (root / "installed").mkdir()
+            locks = {"inst": (("a", "b"), "installed/stamp")}
+            verify.record("inst", locks, root)
+            self.assertTrue(verify.unchanged("inst", locks, root))
+            (root / "b").write_text("2")
+            self.assertFalse(verify.unchanged("inst", locks, root), "the second file changed")
 
     def _plan(self, out: Path):
         return [verify.Step("inst", ["sh", "-c", f"echo ran >> {out}"], False, 0)]

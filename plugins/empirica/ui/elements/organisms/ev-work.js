@@ -61,8 +61,8 @@ class EvWork extends EvElement {
     if (same && !force) return;
     const a = document.activeElement, kept = a && host.contains(a) ? a.dataset.run : null;
     morph(host, windowHtml(rows.slice(start, end), d.ctx));
-    setStyle(host.querySelector("[data-before]"), { height: `${start * this.#rowHeight}px` });
-    setStyle(host.querySelector("[data-after]"), { height: `${(rows.length - end) * this.#rowHeight}px` });
+    // the rows not drawn are the list's padding: the list stays one node, so no row inherits an offset
+    setStyle(host.querySelector("[data-rows]"), { paddingTop: `${start * this.#rowHeight}px`, paddingBottom: `${(rows.length - end) * this.#rowHeight}px` });
     this.#drawn = { start, end, rows, ctx: d.ctx };
     if (kept && !host.contains(document.activeElement)) host.querySelector(`a[data-run="${kept}"]`)?.focus({ preventScroll: true });
   }

@@ -36,8 +36,7 @@ class ClaudeAuditRetrievalTests(unittest.TestCase):
         with patch.object(invocation, "_CLAUDE_AUDITOR", bare), self.assertRaises(ValueError):
             invocation.audit_retrieval(CLAUDE_PROFILE)
 
-    def test_codex_has_no_auditor_and_pi_observes_its_own_set(self):
-        self.assertEqual(invocation.audit_retrieval(host_profile_id("codex-cli")), [])
+    def test_pi_observes_its_own_set(self):
         with self.assertRaises(KeyError):
             invocation.audit_retrieval(host_profile_id("pi"))
 

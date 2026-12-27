@@ -771,3 +771,13 @@ test("rim first: islands away from the origin, and ties keep their order", () =>
   assert.ok(Math.abs(insideLength(90, 100, 130, 100, { sx: 100, sy: 100, r: 10 }) - 20) < 1e-12, "a circle off the origin");
   assert.ok(Math.abs(insideLength(100, 80, 100, 95, { sx: 100, sy: 100, r: 10 }) - 5) < 1e-9);
 });
+
+test("packCircles places every circle, apart, even when its loop budget runs out (a store of many projects)", () => {
+  const g = { ...G, loop_cap: 200 }, radii = Array.from({ length: 40 }, (_, i) => 1 + (i % 5));
+  const out = packCircles(radii, 0.5, g);
+  assert.equal(out.length, radii.length);
+  for (const c of out) assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y), "a place, never NaN");
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++)
+    assert.ok(Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) >= out[i].r + out[j].r + 0.5 - 1e-6, `${i} and ${j} apart`);
+  assert.deepEqual(packCircles(radii.slice(0, 30), 0.5, g), out.slice(0, 30), "and still append-only");
+});

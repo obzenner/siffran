@@ -21,6 +21,8 @@ for (const s of ["light", "dark"]) {
     rows.push([s, "muted-foreground", bg, TEXT]);
     for (const t of tones) rows.push([s, `tone-${t}`, bg, TEXT]);
     rows.push([s, "ring", bg, UI]);
+    // A tone's mark fills a calendar cell, a bar or a meter square: a graphic, judged at 3:1 (WCAG 1.4.11).
+    for (const t of tones) rows.push([s, `tone-${t}-mark`, bg, UI]);
   }
   for (const t of tones) rows.push([s, `tone-${t}`, `tone-${t}-tint`, TEXT]);
   rows.push([s, "primary-foreground", "primary", TEXT]);

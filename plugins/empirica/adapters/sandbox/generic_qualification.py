@@ -66,7 +66,7 @@ class GenericQualificationFailure(RuntimeError):
         self.reason = reason
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class QualificationImage:
     reference: str
     image_id: str
@@ -99,7 +99,7 @@ class QualificationImage:
         }
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ProbeObservation:
     name: str
     expected: str

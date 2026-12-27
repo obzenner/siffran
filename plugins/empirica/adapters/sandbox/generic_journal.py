@@ -35,7 +35,7 @@ class GenericJournalError(RuntimeError):
     pass
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericJournal:
     directory: Path
     document: dict[str, Any]
@@ -167,14 +167,14 @@ _DIAGNOSTIC_FIELDS = frozenset({"kind", "returncode", "stderr_bytes", "stderr_sh
                                 "stderr_tail"})
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class JournalResource:
     """The persisted correlation facts of one owned resource; never destructive authority."""
     name: str
     labels: tuple[tuple[str, str], ...]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class JournalOperation:
     """The closed cleanup view recovery needs, read from the persisted operation data only.
 

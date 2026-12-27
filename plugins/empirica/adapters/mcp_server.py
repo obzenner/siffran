@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude/Codex MCP 2025-11-25 stdio transport for Empirica's public tools."""
+"""Claude MCP 2025-11-25 stdio transport for Empirica's public tools."""
 from __future__ import annotations
 
 import json
@@ -30,13 +30,11 @@ def profile_from_environment(environ: dict[str, str] | None = None) -> str:
         return explicit
     if env.get("CLAUDE_PLUGIN_ROOT"):
         return host_profile_id("claude-code")
-    if env.get("PLUGIN_ROOT"):
-        return host_profile_id("codex-cli")
     raise ValueError("Empirica MCP requires an exact host profile")
 
 
 def _version() -> str:
-    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+    for manifest in (".claude-plugin/plugin.json",):
         try:
             value = json.loads((_PLUGIN_ROOT / manifest).read_text())["version"]
         except (OSError, ValueError, KeyError, TypeError):
@@ -95,7 +93,6 @@ class McpSession:
         self.timeout = governance_timeout() if timeout is None else timeout
         self.active_call_id = None
         self.mediator = HostGovernance(profile)
-        # Codex has no human ingress: its route is `unavailable`, which `HostConfirmation` never presents.
         self.confirmer = HostConfirmation(profile, timeout=lambda: self.timeout)
         self.tools = tools or PublicTools(profile, govern=self.mediator, confirm=self.confirmer)
         self.initialized = False

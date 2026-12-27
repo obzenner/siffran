@@ -20,7 +20,7 @@ Guarantees:
       - audit role ``empirica:empirica-auditor`` + Claude agent id      -> ``claude``
         (Claude Code subagent ids are ``a`` + 16 hex characters)
       - audit role ``empirica:empirica-auditor`` otherwise              -> ``colon-role``
-        (Claude or Codex; not distinguishable from state alone)
+        (a Claude child whose id has another shape; older Codex runs recorded the same role)
       - no audit child                                                  -> ``no-audit``
 """
 from __future__ import annotations

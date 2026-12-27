@@ -6,3 +6,4 @@ database — without the core ever importing it. See ``adapters.state`` for the 
 implementation over machine-local files and ``adapters.git`` for the shadow-ref
 ``ArtifactRepository`` (ADR-31). Nothing here belongs in the pure decision core.
 """
+import core  # noqa: F401,E402 - first: it checks the interpreter floor before any adapter module loads

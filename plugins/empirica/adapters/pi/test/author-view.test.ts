@@ -66,7 +66,7 @@ test("B1: a budget raise reads as a raise, with the contract-owned note, and no 
 test("an owed audit shows the host profile's launch byte for byte; a host with none keeps the protocol surface", () => {
   const profiles = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "..", "vendor", "contracts",
     "empirica", "v2", "host-profiles.json"), "utf8")).profiles as Json[];
-  for (const host of ["claude-code", "pi", "codex-cli"]) {
+  for (const host of ["claude-code", "pi"]) {
     const golden = JSON.parse(readStoredText(path.join(GOLDEN_DIR, `audit-owed-${host.replace(/-code$|-cli$/, "")}.json`), "utf8"));
     const launch = profiles.find((row) => row.profile_id === golden.result.run.host.profile_id)!.audit_launch as string | undefined;
     const text = renderAuthorView(golden.result, { strict: true });

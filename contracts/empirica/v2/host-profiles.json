@@ -108,42 +108,6 @@
         "minimum": "0.74.0",
         "maximum_exclusive": "1.0.0"
       }
-    },
-    {
-      "host_id": "codex-cli",
-      "profile_id": "codex-cli",
-      "version": "0.146.0",
-      "compatibility": {
-        "minimum": "0.146.0",
-        "maximum_exclusive": "0.147.0"
-      },
-      "current_tier": "observational",
-      "audit_execution": "unavailable",
-      "candidate_tier": "foreground_only",
-      "candidate_probe_ids": [
-        "codex-managed-foreground-audit"
-      ],
-      "required_fixture_ids": [
-        "start-bootstrap-allow",
-        "block-host-async-unsupported",
-        "observe-child-event-redacted"
-      ],
-      "required_live_probe_ids": [
-        "codex-managed-foreground-audit"
-      ],
-      "promotion_status": "wip_unsupported",
-      "input_private": "unverified",
-      "output_private": false,
-      "unsupported_reason_ids": [
-        "host.audit_output_unobservable"
-      ],
-      "sources": [
-        "doc/design/empirica-2.0-d1h-host-capabilities.md §2",
-        "doc/design/empirica-2.0-d1h-host-capabilities.md §5",
-        "doc/design/specs/empirica-2.0-d11-three-host-reachability.md"
-      ],
-      "delegation_env": "EMPIRICA_AUTO_DELEGATION",
-      "approval_ingress": "unavailable"
     }
   ]
 }

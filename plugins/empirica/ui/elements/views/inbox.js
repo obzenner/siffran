@@ -18,15 +18,37 @@ export function railHtml(summary, place, go) {
     `flex h-xl items-center gap-xs rounded-m px-xs text-s hover:bg-muted ${current ? "bg-muted font-medium" : ""}`, current ? 'aria-current="true"' : "");
   const buckets = standings.filter((s) => (summary.facets.standing[s] ?? 0) > 0 || s === mine)
     .map((s) => item(go({ standing: s }), t(`${stateOf("standing", s).copy}.label`), summary.facets.standing[s] ?? 0, mine === s, glyph("standing", s)));
-  const projects = [...summary.projects].sort((a, b) => a.label.localeCompare(b.label))
-    .map((p) => item(go({ project: p.id }), esc(p.label), p.runs, place.filters.project === p.id));
+  // a project: its name, how many of its runs wait on a human (the observer's count) and how many it has, over a bar of its
+  // standings; by name, the way a person looks one up
+  const project = (p) => {
+    const on = place.filters.project === p.id;
+    const meta = joined(p.needs ? `<span class="text-tone-human">${count("rail.waiting", p.needs, { n: num(p.needs) })}</span>` : "", `<span>${num(p.runs)}</span>`);
+    return link(go({ project: p.id }), `<span class="flex items-baseline gap-xs"><span class="min-w-0 flex-1 truncate">${esc(p.label)}</span><span class="shrink-0 text-xs tabular-nums text-muted-foreground">${meta}</span></span>${standingBar(standings, p.standings)}`,
+      `flex flex-col gap-2xs rounded-m px-xs py-xs text-s hover:bg-muted ${on ? "bg-muted font-medium" : ""}`, `${on ? 'aria-current="true"' : ""} data-rail-project="${esc(p.id)}"`);
+  };
+  const projects = [...summary.projects].sort((a, b) => a.label.localeCompare(b.label)).map(project);
   const covered = summary.coverage;
   const unread = covered.pending ? count("coverage.pending", covered.runs, { read: num(covered.read + covered.unreadable + covered.partial), n: num(covered.runs) }) : "";
   return `<nav class="flex flex-col gap-m" aria-label="${t("rail.label")}">
     <div class="flex flex-col gap-3xs">${item(go({}), t("rail.everything"), covered.runs, place.view === "work" && !Object.keys(place.filters).length && !place.q)}${buckets.join("")}</div>
-    <div class="flex flex-col gap-3xs"><h2 class="px-xs text-xs font-medium tracking-wide text-muted-foreground uppercase">${t("rail.projects")}</h2>${projects.join("")}</div>
+    <div class="flex flex-col gap-3xs"><h2 class="px-xs text-xs font-medium text-muted-foreground">${t("rail.projects")}</h2>${projects.join("")}</div>
     ${unread ? `<p class="px-xs text-xs text-muted-foreground" aria-live="polite">${unread}</p>` : ""}
   </nav>`;
+}
+
+/** A project's standings as a bar of `project_bar_cells` cells, each standing the observer counts (`counts`, by standing)
+ * taking its share by largest remainder and at least one cell, in the summary's order of standings (the most urgent first),
+ * each in its tone. Decoration over counts said in words beside it: hidden from screen readers. */
+export function standingBar(order, counts) {
+  const present = order.filter((s) => (counts[s] ?? 0) > 0);
+  const total = present.reduce((n, s) => n + counts[s], 0), cells = Math.max(catalogue.project_bar_cells, present.length);
+  if (!total) return "";
+  const exact = present.map((s) => (counts[s] / total) * (cells - present.length));
+  const share = exact.map((x) => 1 + Math.floor(x));
+  const byRemainder = present.map((_, i) => i).sort((a, b) => (exact[b] % 1) - (exact[a] % 1) || a - b);
+  for (let k = 0, left = cells - share.reduce((a, b) => a + b, 0); k < left; k++) share[byRemainder[k]]++;
+  const bar = present.flatMap((s, i) => Array(share[i]).fill(`<span class="h-2xs min-w-0 flex-1 ${TONE[stateOf("standing", s).tone].solid}"></span>`));
+  return `<span class="flex overflow-hidden rounded-s" aria-hidden="true" data-standing-bar>${bar.join("")}</span>`;
 }
 
 /** The value strip: what the period held, each number a link to the runs that carry it. A fact with no recorded time is not in
@@ -112,7 +134,7 @@ export function groupHtml(standing, total, rows, ctx) {
   return `<section class="flex flex-col" aria-labelledby="group-${standing}" data-group="${standing}">
     <div class="flex items-baseline gap-xs px-s py-2xs">${glyph("standing", standing)}<h2 id="group-${standing}" class="text-s font-semibold">${t(`${s.copy}.label`)}</h2>
       ${total > cap ? link(ctx.all(standing), t("group.all", { total: num(total) }), "text-xs tabular-nums text-foreground underline underline-offset-2", "data-all data-count") : `<span class="text-xs tabular-nums text-muted-foreground" data-count>${num(total)}</span>`}</div>
-    <ul class="flex flex-col">${rows.map((r) => rowHtml(r, ctx)).join("")}</ul>
+    <ul class="flex flex-col">${rows.map((r) => rowHtml(r, { ...ctx, grouped: true })).join("")}</ul>
   </section>`;
 }
 

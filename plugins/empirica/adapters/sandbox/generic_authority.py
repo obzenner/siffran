@@ -48,7 +48,7 @@ class GenericQualificationError(RuntimeError):
     pass
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericRuntimeInspection:
     runtime: dict[str, Any]
 
@@ -58,12 +58,12 @@ class PassiveGenericRuntimeInspector(Protocol):
             -> GenericRuntimeInspection: ...
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericSpikesUnavailable:
     state: str = "spikes_unavailable"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ResolvedGenericAuthority:
     backend: application.GenericQualifiedBackend
     docker_cli: Path
@@ -200,11 +200,15 @@ def validate_runtime(value: object) -> dict[str, Any]:
         raise GenericQualificationError("Docker native Linux platform is unavailable")
     identity = (runtime["platform_name"] + " " + runtime["operating_system"]).lower()
     if "docker" not in identity:
-        raise GenericQualificationError("server is not a genuine Docker Engine or Desktop")
-    if (runtime["host_os"] == "Darwin" and "docker desktop" not in identity
-            and not _colima_profile_socket(runtime["endpoint"], runtime["context"])):
+        raise GenericQualificationError("server is not a genuine Docker Engine")
+    # macOS admits Colima only (ADR-0071 amendment, 8.0.0). The endpoint must have Colima's shape, and an engine that
+    # names itself Docker Desktop is refused even behind such a socket (a symlinked Desktop socket, for example).
+    # Any other identity behind a Colima-shaped socket is judged by the five qualification probes, not by its name.
+    if runtime["host_os"] == "Darwin" and (
+            "docker desktop" in identity
+            or not _colima_profile_socket(runtime["endpoint"], runtime["context"])):
         raise GenericQualificationError(
-            "macOS support requires Docker Desktop or a Colima profile socket in the account's home")
+            "macOS support requires a Colima profile socket in the account's home")
     if runtime["discovery_reads"] != 5:
         raise GenericQualificationError("Docker passive discovery read count differs")
     return json.loads(json.dumps(runtime))

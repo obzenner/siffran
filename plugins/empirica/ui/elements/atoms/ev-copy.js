@@ -31,8 +31,8 @@ class EvCopy extends EvElement {
   render() {
     const text = this.getAttribute("text") ?? "", label = this.getAttribute("label");
     const name = label ? `${t("copy.button")}: ${t(label)}` : t("copy.button");
-    // PR 17 §4: the eye reads the short form; the title and the clipboard carry the exact value.
-    return `<span class="inline-flex min-w-0 items-center gap-2xs"${this.hasAttribute("quiet") ? " data-copy-quiet" : ""}><code class="ev-id min-w-0" title="${esc(text)}" data-value>${esc(shortIdentifier(text))}</code><button type="button" class="btn shrink-0" data-variant="outline" data-size="sm" data-copy aria-label="${esc(name)}">${t(this.#said ?? "copy.button")}</button></span>`;
+    // PR 17 §4: the eye reads the short form; the title (when it is shortened) and the clipboard carry the exact value.
+    return `<span class="inline-flex min-w-0 items-center gap-2xs"${this.hasAttribute("quiet") ? " data-copy-quiet" : ""}><code class="ev-id min-w-0"${shortIdentifier(text) === text ? "" : ` title="${esc(text)}"`} data-value>${esc(shortIdentifier(text))}</code><button type="button" class="btn shrink-0" data-variant="outline" data-size="sm" data-copy aria-label="${esc(name)}">${t(this.#said ?? "copy.button")}</button></span>`;
   }
 }
 define("ev-copy", EvCopy);

@@ -85,3 +85,45 @@ The change touches `generic_authority.py`, which is in the authority implementat
 A pending journal from another endpoint makes every new spike unavailable (`cleanup-unavailable`). This holds from Docker Desktop to Colima, from one Colima profile to another, and from Colima back to Docker Desktop. Recovery runs only after the current endpoint's own record resolves, so Docker Desktop must first be qualified and installed again (the digest changed) and run one spike before it recovers its journals. No documented procedure recovers them once Docker Desktop is removed, so finish spike runs before removing it.
 
 Colima shares only `$HOME` with its VM by default (older Colima also mounted `/tmp/<profile id>`), over virtiofs with `vmType: vz` and over sshfs with `qemu`. Qualification's `WORK=` root and `SANDBOX_HOME=` must therefore lie under the home.
+
+## Amendment (2026-12-27): macOS supports Colima only
+
+Docker Desktop is no longer a supported macOS host (Empirica 8.0.0, a breaking change). The macOS gate admits only the Colima endpoint shape of the 2026-12-18 amendment; Docker Desktop's identity (`PlatformName`/`OperatingSystem` naming Docker Desktop) admits nothing, and its default sockets (`~/.docker/run/docker.sock`, `/var/run/docker.sock`) are refused like any other non-Colima macOS endpoint. Linux hosts are unchanged. The refusal reads `macOS support requires a Colima profile socket in the account's home`.
+
+The reason is operator cost: qualifying two macOS engines doubles the live matrix (Docker Desktop had three cells and two image stores) for no difference in the sandbox guarantees, which come from the five probes, not from the engine's brand. Colima on arm64 becomes the tier-1 macOS cell and Colima on amd64 stays tier 2; both remain `live-qualification-required`: every installation qualifies its own engine with both profiles' five probes. The 2026-10-21 Docker Desktop qualification is historical evidence only.
+
+The change touches `generic_authority.py`, so every installed record must be qualified and installed again. A Docker Desktop record can no longer resolve, so its pending journals cannot be recovered by Empirica: finish every Docker Desktop spike run before upgrading, or resolve its journals by the exact-ID operator procedure in the support contract. The pinned `docker info` fixture is now a live Colima 0.10.3 capture (vz, Engine 29.5.2, CLI 29.10.2, arm64, containerd store).
+
+Release qualification (8.0.0, 2026-12-27, commit cb5c115, implementation digest `sha256:679b402e…`): the tier-1 cell, Colima 0.10.3 (vz) default profile on arm64, Engine 29.5.2, CLI 29.10.2, containerd store, image `alpine:3`. Both profiles qualified and installed: `docker-isolated-v1` record `sha256:25d7639f…`, `docker-networked-v1` record `sha256:723b3fa1…`. In each, all five probes (realization PASS, natural-125 FAIL, output-overflow UNAVAILABLE_OUTPUT_LIMIT, timeout UNAVAILABLE_TIMEOUT, network-profile PASS) returned the expected outcome with cleanup proven, and no container remained. The amd64 cell was not run on hardware.
+
+## Amendment (2026-12-27): a missing spike authority refuses the start
+
+A run no longer starts on a machine without a working spike sandbox for its profile (ADR-0075). The resolver's
+degraded mode (`GenericSpikesUnavailable`, spikes refused as unavailable) is unchanged inside a run, where an engine can
+still stop or drift. But `/empirica` first runs the empirica-preflight gate, which resolves the run's profile through
+`GenericAuthorityResolver` and refuses the start when it does not resolve. Every installation therefore qualifies the
+profile its runs launch with before the first run. The other profile is qualified only for runs that use it.
+
+## Amendment (2026-12-27): a record binds the code that drives Docker, not the host transport
+
+The implementation manifest used to be the closure of every host entry point (`.mcp.json`, the MCP server, the bridge,
+the Claude transport, the Pi bridge and extension) plus the qualification module and every vendored contract: 109 files.
+Its rationale was that the whole `ObserveAction` path, including the Pi response guard, is part of what a spike result
+means. But the five probes never run through that path: they run `generic_qualification.py` and the sandbox modules.
+So a record vouched for transport code it had not exercised, and every edit to a Pi UI module or a Claude hook
+translator invalidated every installed record. In one day of 8.0.0 work, Colima was qualified three times for changes
+that could not alter what reaches Docker.
+
+The manifest is now the closure of `adapters/sandbox/generic_qualification.py` (the probes),
+`adapters/sandbox/generic_harness.py` (the coordinator every production spike runs through; the probes reach the same
+planner, execution, effects, journal, staging and authority modules), and the five vendored contracts the runtime
+protocol reads by path, among them the spike plan draft schema and the spike limits: 50 files. The rule is in
+`doc/testing.md` and `make empirica-manifest-check` derives it.
+
+The invariant is unchanged: a spike runs only when an installed record resolves against the exact sandbox code and
+contracts that will drive Docker, and a change to any of them still invalidates every record. What leaves the binding is
+the host side: the MCP server and its ceiling in `.mcp.json`, the bridge (whose sandbox wiring
+`make empirica-bridge-composition-check` pins), the Claude and Pi adapters and the observer. They stay guarded by the
+deterministic suites and the native qualification smoke, which are the checks that exercise them.
+
+The narrowing changes the implementation digest, so every installed record must be qualified and installed again once.

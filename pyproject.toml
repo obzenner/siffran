@@ -1,0 +1,35 @@
+# The repository's development environment, not a distributable package: the plugins ship through their own host
+# manifests (plugins/*/.claude-plugin/plugin.json), which hold every real version. uv owns this file, `uv.lock` (exact,
+# hashed pins) and `.python-version` (the interpreter it installs); `make dev-install` syncs all three into `.venv`.
+[project]
+name = "siffran-dev"
+version = "0"
+description = "Development environment for the siffran plugin marketplace (not published)"
+requires-python = ">=3.13"
+dependencies = []
+
+# PEP 735. `dev` is uv's default group, so `uv sync` installs it.
+[dependency-groups]
+dev = [
+    # property and stateful tests (T1)
+    "hypothesis>=6.169.0",
+    # the JSON Schema validator and registry the contract checks use
+    "jsonschema>=4.25.1",
+    "referencing>=0.37.0",
+    # `make mutate`; 3.x is a different tool, and whatthepatch is what its --use-patch-file needs
+    "mutmut>=2.5.1,<3",
+    "whatthepatch>=1.0.7",
+    # `make lint` / `make fmt`; the rule set is pinned below, so a ruff upgrade cannot change what is checked
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+# A virtual project: install the dependency groups, never build or install this directory.
+package = false
+# Only uv-managed interpreters: whatever python3 is on PATH never becomes the dev Python.
+python-preference = "only-managed"
+
+[tool.ruff.lint]
+# ruff's classic default rule set, named explicitly: ruff 0.16 widened its defaults, and an unpinned default would
+# change the gate with the tool version.
+select = ["E4", "E7", "E9", "F"]

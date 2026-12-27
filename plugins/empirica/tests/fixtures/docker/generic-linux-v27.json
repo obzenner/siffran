@@ -53,14 +53,15 @@
       "host_os": "Darwin",
       "mem_total": 17179869184,
       "memory_limit": true,
-      "name": "desktop-macos-arm64-containerd",
+      "name": "colima-macos-arm64-containerd",
       "ncpu": 8,
-      "operating_system": "Docker Desktop",
+      "operating_system": "Ubuntu 24.04.4 LTS",
       "pids_limit": true,
-      "platform_name": "Docker Desktop",
+      "platform_name": "Docker Engine - Community",
       "security_options": [
-        "name=cgroupns",
-        "name=seccomp,profile=builtin"
+        "name=apparmor",
+        "name=seccomp,profile=builtin",
+        "name=cgroupns"
       ],
       "server_architecture": "aarch64",
       "server_os": "linux",
@@ -72,16 +73,17 @@
       "host_os": "Darwin",
       "mem_total": 17179869184,
       "memory_limit": true,
-      "name": "desktop-macos-amd64-classic",
+      "name": "colima-macos-amd64-classic",
       "ncpu": 8,
-      "operating_system": "Docker Desktop",
+      "operating_system": "Ubuntu 24.04.4 LTS",
       "pids_limit": true,
-      "platform_name": "Docker Desktop",
+      "platform_name": "Docker Engine - Community",
       "security_options": [
+        "name=apparmor",
         "name=seccomp,profile=default",
         "name=cgroupns"
       ],
-      "server_architecture": "amd64",
+      "server_architecture": "x86_64",
       "server_os": "linux",
       "swap_limit": true
     }
@@ -102,23 +104,24 @@
       "CgroupDriver": "cgroupfs",
       "CgroupVersion": "2",
       "ClientInfo": {
-        "Context": "desktop-linux",
-        "Version": "29.7.2"
+        "Context": "colima",
+        "Version": "29.10.2"
       },
       "CpuCfsQuota": true,
       "ID": "pinned-sample",
-      "MemTotal": 8217473024,
+      "MemTotal": 6198562816,
       "MemoryLimit": true,
-      "NCPU": 8,
-      "Name": "docker-desktop",
+      "NCPU": 4,
+      "Name": "colima",
       "OSType": "linux",
-      "OperatingSystem": "Docker Desktop",
+      "OperatingSystem": "Ubuntu 24.04.4 LTS",
       "PidsLimit": true,
       "SecurityOptions": [
+        "name=apparmor",
         "name=seccomp,profile=builtin",
         "name=cgroupns"
       ],
-      "ServerVersion": "29.7.2",
+      "ServerVersion": "29.5.2",
       "SwapLimit": true
     },
     "struct_template_error": "error calling index: can't index item of type system.dockerInfo",
@@ -126,8 +129,8 @@
     "version_server_projection": {
       "Arch": "arm64",
       "Os": "linux",
-      "PlatformName": "Docker Desktop 4.90.0 (238679)",
-      "Version": "29.7.2"
+      "PlatformName": "Docker Engine - Community",
+      "Version": "29.5.2"
     }
   },
   "image_merged_config_forms": [
@@ -224,7 +227,7 @@
     ],
     "docker_info": [
       "docker/cli cli/command/system/info.go: dockerInfo{*system.Info; ClientInfo; ServerErrors} is a Go struct; --format executes on it, so `index` fails (\"can't index item of type system.dockerInfo\") and field names differ from JSON keys (CPUCfsQuota vs CpuCfsQuota); {{json .}} marshals it with the Engine-API JSON tags, promoting system.Info keys to the top level",
-      "G17 live Docker Desktop 4.90.0, CLI/Engine 29.7.2, linux/arm64, containerd store: {{json .}} 13045 bytes; OSType, Architecture, OperatingSystem, SecurityOptions, MemoryLimit, SwapLimit and the version projection are the live values; the other json_form keys are representative literals of the same JSON shape"
+      "Live Colima 0.10.3 (vz, Ubuntu 24.04.4 LTS VM), CLI 29.10.2, Engine 29.5.2, linux/arm64, containerd store, 2026-12-27: {{json .}} 9603 bytes; OSType, Architecture, OperatingSystem, SecurityOptions, MemoryLimit, SwapLimit and the version projection are the live values; the other json_form keys are representative literals of the same JSON shape"
     ],
     "generator_independence": "This generator imports no Empirica planner, admission, or runtime module.",
     "static_inspect": [

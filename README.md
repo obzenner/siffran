@@ -12,7 +12,7 @@ Plugins for [Claude Code](https://docs.claude.com/en/docs/claude-code) and the [
 
 ### Claude Code
 
-Requires Claude Code `>=2.1.278,<2.2.0` and `python3` (see [host support](doc/hosts.md#supported-surfaces)).
+Requires Claude Code `>=2.1.278,<2.2.0` and `python3` 3.9 or newer (see [host support](doc/hosts.md#supported-surfaces)). Nothing else to install: macOS's own `/usr/bin/python3` is enough, because Empirica uses only Python's standard library.
 
 ```text
 /plugin marketplace add obzenner/siffran
@@ -33,12 +33,13 @@ pi install git:github.com/obzenner/siffran
 
 Then restart Pi, or run `/reload` in an existing session.
 
-Empirica `7.2.0` uses wire `empirica/v2` and exact `empirica.run/4` state. Deterministic spikes
+Empirica `8.0.0` uses wire `empirica/v2` and exact `empirica.run/4` state. Deterministic spikes
 are closed single-container `empirica.spike-plan-draft/2` workloads bound once to an operator-qualified
 `docker-isolated-v1` or `docker-networked-v1` authority, with no command-string or ambient
 host-shell fallback. Any tool can be the argv; every limit an agent sees is the public-contract clause
-`evidence/spike/limits`. See the [Empirica 7 upgrade guide](doc/upgrading-empirica-7.md) and the
-[Empirica 6 upgrade guide](doc/upgrading-empirica-6.md).
+`evidence/spike/limits`. `/empirica` starts a run only on a machine that passes the `empirica-preflight` skill's check,
+spike sandbox included; run that skill to see what is missing. See the [Empirica 8 upgrade guide](doc/upgrading-empirica-8.md), and the [7](doc/upgrading-empirica-7.md)
+and [6](doc/upgrading-empirica-6.md) guides.
 
 ## Usage
 
@@ -53,14 +54,15 @@ See the [Empirica skill](plugins/empirica/skills/empirica/SKILL.md) for how a ru
 <!-- BEGIN GENERATED: plugins (managed by the checkup skill — do not edit by hand) -->
 | Plugin | Version | Description |
 |--------|---------|-------------|
-| `methodologist` | 0.10.1 | Formal reasoning catalog — lets users choose and execute evidence-backed CS/math methodologies with traced phases and structured output. |
-| `empirica` | 7.2.0 | Host-neutral empirical-convergence workflow — requires exact run-configuration approval (or provenance-bound auto), cited research before spikes, per-artifact producer attribution, and a current distinct host-observed audit. Unknown or mixed identity evidence fails closed. |
+| `methodologist` | 1.0.0 | Formal reasoning catalog — lets users choose and execute evidence-backed CS/math methodologies with traced phases and structured output. |
+| `empirica` | 8.0.0 | Host-neutral empirical-convergence workflow — requires exact run-configuration approval (or provenance-bound auto), cited research before spikes, per-artifact producer attribution, and a current distinct host-observed audit. Unknown or mixed identity evidence fails closed. |
 <!-- END GENERATED: plugins -->
 
 ## Documentation
 
 - [Empirica skill](plugins/empirica/skills/empirica/SKILL.md), with its [governance](plugins/empirica/skills/empirica/references/governance.md) and [audit](plugins/empirica/skills/empirica/references/audit.md) references
 - [Host support and versions](doc/hosts.md)
+- [Upgrading to Empirica 8](doc/upgrading-empirica-8.md)
 - [Upgrading to Empirica 7](doc/upgrading-empirica-7.md)
 - [Upgrading to Empirica 6](doc/upgrading-empirica-6.md)
 - [Observer UI](plugins/empirica/ui/README.md)
@@ -69,7 +71,7 @@ See the [Empirica skill](plugins/empirica/skills/empirica/SKILL.md) for how a ru
 
 ## Development
 
-Run `make help` to list every operation, and `make check` before committing.
+Run `make help` to list every operation, and `make check` before committing. GitHub Actions runs the same targets on Linux and macOS, and qualifies Docker live on Linux nightly ([Testing](doc/testing.md#continuous-integration)).
 See [CLAUDE.md](CLAUDE.md) for the repo structure and conventions.
 
 ## Licence

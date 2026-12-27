@@ -175,6 +175,10 @@ def _drive_one(base: Path, n: int) -> None:
     home, repo = base / "home", base / "work" / "template"
     repo.mkdir(parents=True)
     _git(repo, "init", "-q")
+    # No background gc: a detached `gc --auto` after a commit or fetch packs loose objects while copytree reads
+    # them ("No such file or directory: .git/objects/xx"). The config travels with every copy of this repository.
+    _git(repo, "config", "gc.auto", "0")
+    _git(repo, "config", "maintenance.auto", "false")
     for path, size in BOUND.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_bytes(body(path, size))

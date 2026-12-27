@@ -59,7 +59,7 @@ class SyncSchemaDefsTests(unittest.TestCase):
         shared = json.loads((sync_schema_defs.CONTRACTS / "shared-defs.json").read_text())["$defs"]
         invocation = shared["invocationProvenance"]
         self.assertIn("host_runtime", invocation["properties"])
-        self.assertNotIn("host_runtime", invocation["required"], "optional: Claude and Codex record none")
+        self.assertNotIn("host_runtime", invocation["required"], "optional: Claude records none")
         self.assertIn("session", invocation["properties"])
         self.assertNotIn("session", invocation["required"], "optional: a host that cannot say where its session is records none")
         # Carrying the member is the shared shape; it collapses to the reference.

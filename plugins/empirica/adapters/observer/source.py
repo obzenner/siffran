@@ -6,7 +6,7 @@
 * A project's history is in the repository the bridge recorded for it when it created a run
   (``adapters.state.locations``), read on every poll, so projects that appear while the observer runs
   are found. A ``--repo`` given explicitly also maps by the plugin's own identity,
-  ``storage_id(identity.project_id(repo))`` (the key Claude and Codex derive), for runs recorded before
+  ``storage_id(identity.project_id(repo))`` (the key Claude derives), for runs recorded before
   the bridge kept locations. A project with neither has no readable history (``None``).
 * A run's workspace is the directory recorded for it, else its project's repository.
 * When a run's writes happened is the timeline the bridge recorded beside its state (``adapters.state.timeline``);

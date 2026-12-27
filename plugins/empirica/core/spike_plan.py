@@ -154,7 +154,7 @@ def canonical_os(value: object) -> str:
     return _bounded_text(value, "operating system", nonempty=True, maximum=128)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class SpikePlanPolicy:
     max_cpu_count: int = 2
     memory_bytes: int = MEMORY_BYTES
@@ -211,7 +211,7 @@ class SpikePlanPolicy:
 FRAMEWORK_SPIKE_POLICY = SpikePlanPolicy()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ResolvedImage:
     requested_reference: str
     image_id: str
@@ -246,7 +246,7 @@ class ResolvedImage:
         }
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class CapturedFile:
     path: str
     sha256: str
@@ -301,7 +301,7 @@ def _captured_by_declarations(declarations: tuple[str, ...], path: str) -> bool:
                for item in declarations)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class SealedSpikePlan:
     draft_digest: str
     image: ResolvedImage
@@ -450,7 +450,7 @@ def sealed_plan_from_data(value: object) -> SealedSpikePlan:
 SpikePlan = SealedSpikePlan
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class SealedSpikeRequest:
     plan: SealedSpikePlan
     policy: SpikePlanPolicy

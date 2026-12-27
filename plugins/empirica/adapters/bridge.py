@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The shared JSON bridge between any host adapter and the Empirica v2 core (ADR-30/31/32).
 
-A host adapter — the Pi extension over stdio, or the Claude/Codex hooks in-process — speaks the
+A host adapter — the Pi extension over stdio, or the Claude hooks in-process — speaks the
 ``empirica/v2`` contract but owns no domain rules. This module is the single transport target that
 composes the host-neutral ``application.v2`` service, so there is exactly one place that wires the
 core to storage:
@@ -25,7 +25,7 @@ request and relabel it unavailable. Bridge construction/configuration errors ret
 
 Two entry points, one service:
 
-* :func:`handle` runs the service in-process and returns the response dict. The Claude and Codex
+* :func:`handle` runs the service in-process and returns the response dict. The Claude
   hooks use this directly (they are already Python), so they reach the same typed operations the
   Pi adapter reaches over the wire — no second definition of the rules, no host branch in the core.
 * :func:`main` is the stdio entry the Pi transport spawns as a subprocess: read one JSON request

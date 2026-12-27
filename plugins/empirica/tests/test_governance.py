@@ -1603,7 +1603,7 @@ class GovernanceServiceTests(unittest.TestCase):
             self.assertEqual(refused.exception.identities, sorted([producer, author]))
             self.assertIn(producer, str(refused.exception))
             self.assertIn(author, str(refused.exception))
-            self.assertIn("enabledModels", str(refused.exception))
+            self.assertIn("Ask the operator to set another auditor model", str(refused.exception))
             self.assertEqual((len(self.view()["children"]), spawns()), (0, 0), "no spawn is consumed")
         plan = protocol.prepare(self.run_id, role_profile="empirica:empirica-auditor", auditor_identity="openai/gpt-5.6")
         self.assertEqual(spawns(), 1)

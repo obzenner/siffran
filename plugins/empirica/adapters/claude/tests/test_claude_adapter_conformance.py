@@ -308,6 +308,7 @@ class ClaudeAuditLaunchOrderTests(unittest.TestCase):
                     tools.call_internal("report_convergence", {"run_id": run_id})  # looks for a surface, finds none
                     Path(agent["transcript_path"]).write_text(json.dumps({"message": {
                         "role": "assistant", "model": "claude-opus-4-8", "content": "author"}}) + "\n")  # /model
+                    agent = {**agent, "model": "claude-opus-4-8"}  # Claude Code >= 2.1.345 names the current model on the payload
                     lifecycle._governance_context(agent, run_id)
                     audits = lambda: [c for c in tools.call_internal("empirica_read", {  # noqa: E731
                         "run_id": run_id, "operation": "GetRun"})["structuredContent"]["run"]["children"]

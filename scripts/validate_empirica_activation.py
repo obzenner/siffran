@@ -403,9 +403,8 @@ def main() -> int:
     quarantine = ROOT / "quarantine"
     if quarantine.exists():
         fail(f"retired duplicate authority still exists: {quarantine}")
-    # Codex has its own command-string hook schema and one thin multiplexer. Claude hooks are
-    # constrained below to registered thin entrypoints.
-    allowed_hooks = {"hooks.json", "codex.json", "codex_hook.py", *ENTRYPOINTS}
+    # Claude hooks are constrained below to registered thin entrypoints.
+    allowed_hooks = {"hooks.json", *ENTRYPOINTS}
     extra_hooks = sorted(path.name for path in HOOKS.iterdir()
                          if path.is_file() and path.name not in allowed_hooks)
     if extra_hooks:

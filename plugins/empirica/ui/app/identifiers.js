@@ -41,11 +41,13 @@ export function shortIdentifier(value) {
 }
 
 /**
- * One identifier chip (the atom, without its Copy): the short form read by the eye, the exact value in its `title`,
+ * One identifier chip (the atom, without its Copy): the short form read by the eye, the exact value in its `title` when the
+ * short form is not already the whole of it,
  * the one `ev-id` class that styles it — mono, a muted chip, never the prose colour (PR 17 §4).
  */
 export function identifierChip(value) {
-  return `<code class="ev-id" title="${esc(value)}" data-id>${esc(shortIdentifier(value))}</code>`;
+  const short = shortIdentifier(value);
+  return `<code class="ev-id"${short === value ? "" : ` title="${esc(value)}"`} data-id>${esc(short)}</code>`;
 }
 
 /**

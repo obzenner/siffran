@@ -391,8 +391,8 @@ class HumanSurfaceCells(ScenarioFixture):
         self.assertIsNone(self.batch(drv, run_id)["prompt_error"])
         self.assertEqual(self.surface(drv, run_id, "human")["type"], "Inert")  # an unchanged observation
 
-    def test_codex_projects_the_same_batch_with_nobody_to_ask(self):
-        drv, run_id = self.start(host_profile_id("codex-cli"), mode="auto", audit_retrieval=[], delegation=True,
+    def test_a_delegated_run_projects_the_same_batch_with_nobody_to_ask(self):
+        drv, run_id = self.start(host_profile_id("claude-code"), mode="auto", audit_retrieval=[], delegation=True,
                                  interactive=False)
         self.research(drv, run_id, "web", URL)
         self.assertIsNone(self.batch(drv, run_id))  # the record is inert: nobody is asked

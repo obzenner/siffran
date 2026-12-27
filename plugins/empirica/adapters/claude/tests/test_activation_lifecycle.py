@@ -44,9 +44,20 @@ _ENTRYPOINTS = {
 }
 
 
+def _ready_hook(hook: str) -> list[str]:
+    """Run the real hook file in a child whose machine passed preflight (``_preflight_gate`` answers ready).
+
+    The gate is the preflight skill's own subject (PreflightGateTests); these tests are about the lifecycle after it, on
+    a hermetic machine that has no spike sandbox to pass it with."""
+    program = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); "
+               "from adapters.claude import lifecycle; lifecycle._preflight_gate = lambda payload: lifecycle.Readiness(None); "
+               "sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+    return [sys.executable, "-c", program, str(PLUGIN), str(HOOKS / hook)]
+
+
 def _run(hook: str, payload: dict, cwd: Path) -> tuple[int, str, str]:
     proc = subprocess.run(
-        [sys.executable, str(HOOKS / hook)],
+        _ready_hook(hook),
         input=json.dumps(payload), text=True, capture_output=True, cwd=str(cwd),
         env={"PYTHONPATH": str(PLUGIN), "PATH": "",
              "EMPIRICA_SANDBOX_HOME": str(ABSENT_SANDBOX_HOME)},
@@ -93,6 +104,42 @@ class ClaudeAuditorAliasTests(unittest.TestCase):
             self.assertEqual(_parse_current_assistant_model(str(transcript)), "claude-sonnet-4-6")
             write("claude-opus-4-6", None)
             self.assertIsNone(_parse_current_assistant_model(str(transcript)))
+
+    def test_the_payload_model_wins_over_a_transcript_that_lags_a_model_switch(self):
+        # Regression (8.0.0 native qualification): after /model sonnet, one Sonnet turn and /model opus, the first spike of
+        # the next turn was served by Opus, but its PreToolUse found only the Sonnet reply on disk and the spike was
+        # attributed to Sonnet. The hook payload's own model is current.
+        from adapters.claude.lifecycle import _main_model
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "main.jsonl"
+            transcript.write_text(json.dumps({"message": {
+                "role": "assistant", "model": "claude-sonnet-5-6", "content": "previous turn"}}) + "\n",
+                encoding="utf-8")
+            path = str(transcript)
+            self.assertEqual(_main_model({"transcript_path": path, "model": "claude-opus-5-6"}), "claude-opus-5-6")
+            self.assertEqual(_main_model({"transcript_path": path, "model": "claude-opus-5-6[1m]"}),
+                             "claude-opus-5-6[1m]")
+            # A host older than 2.1.345 sends no model; an empty or synthetic one proves nothing: the transcript decides.
+            for absent in ({}, {"model": ""}, {"model": "<synthetic>"}, {"model": None}, {"model": 7}):
+                with self.subTest(payload=absent):
+                    self.assertEqual(_main_model({"transcript_path": path, **absent}), "claude-sonnet-5-6")
+            # Inside a subagent the payload names the subagent's model, never the main author's.
+            self.assertEqual(_main_model({"transcript_path": path, "model": "claude-haiku-5-5", "agent_id": "a1"}),
+                             "claude-sonnet-5-6")
+
+    def test_the_governance_context_reports_the_payload_model_as_the_author(self):
+        from adapters.claude import lifecycle
+        with tempfile.TemporaryDirectory() as directory:
+            transcript = Path(directory) / "main.jsonl"
+            transcript.write_text(json.dumps({"message": {
+                "role": "assistant", "model": "claude-sonnet-5-6", "content": "previous turn"}}) + "\n",
+                encoding="utf-8")
+            with patch.object(lifecycle.application_bridge, "trusted_governance_context",
+                              return_value={"result": {"type": "Allow"}}) as report:
+                lifecycle._governance_context({"hook_event_name": "PreToolUse", "transcript_path": str(transcript),
+                                               "model": "claude-opus-5-6"}, "run-1")
+        author = report.call_args.args[2]["author"]
+        self.assertEqual(author["model_id"], "claude-opus-5-6")
 
     def test_explicitly_malformed_message_fails_the_whole_transcript_scan(self):
         # Regression (M7 final review): the shared reader must not skip a present but
@@ -180,6 +227,10 @@ class HookNativeBehaviorTests(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.cwd = Path(self._tmp.name)
+        from adapters.claude import lifecycle
+        ready = patch.object(lifecycle, "_preflight_gate", return_value=lifecycle.Readiness(None))  # the machine is ready
+        ready.start()
+        self.addCleanup(ready.stop)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -365,7 +416,7 @@ class IsolatedHookResolutionTests(unittest.TestCase):
                     "EMPIRICA_SANDBOX_HOME": str(ABSENT_SANDBOX_HOME),
                     "GIT_CEILING_DIRECTORIES": str(self.root)})
         env.update(overrides or {})
-        proc = subprocess.run([sys.executable, str(HOOKS / hook)], input=json.dumps(payload),
+        proc = subprocess.run(_ready_hook(hook), input=json.dumps(payload),
                               text=True, capture_output=True, cwd=cwd, env=env, timeout=30)
         return proc.returncode, proc.stdout, proc.stderr
 
@@ -501,6 +552,90 @@ class IsolatedHookResolutionTests(unittest.TestCase):
         self.assertEqual(self._run("spawn_gate.py", malformed[1], self.nongit)[0], 2)
         stop = self._event("", str(self.nongit), hook_event_name="Stop")
         self.assertEqual(self._run("convergence_gate.py", stop, self.nongit), (0, "", ""))
+
+
+class PreflightGateTests(unittest.TestCase):
+    """``/empirica`` runs the empirica-preflight gate before StartRun (ADR-0075): only an exactly shaped ``ok`` verdict
+    starts the run, and its warnings are shown."""
+
+    def _start(self, readiness):
+        from adapters.claude import lifecycle
+        payload = _payload(command_name="empirica:empirica", command_args="prove X")
+        output = io.StringIO()
+        with patch.object(lifecycle, "_payload", return_value=payload), \
+             patch.object(lifecycle, "_preflight_gate", return_value=readiness), \
+             patch.object(lifecycle, "_governance_context"), \
+             patch.object(lifecycle, "dispatch_start_run") as start, redirect_stdout(output):
+            result = stored(json.loads((_FIXTURES / "start-bootstrap-allow.json").read_text()))["expected"]["result"]
+            start.return_value = _typed(result)
+            self.assertEqual(lifecycle.run_start_main(), 0)
+        return start, json.loads(output.getvalue())
+
+    def test_a_failed_preflight_refuses_before_any_run_is_created(self) -> None:
+        from adapters.claude import lifecycle
+        start, value = self._start(lifecycle.Readiness(
+            "this machine is not ready (spikes: x). Run /empirica:empirica-preflight for the fixes."))
+        start.assert_not_called()
+        self.assertEqual(value["decision"], "block")
+        self.assertIn("Run /empirica:empirica-preflight", value["reason"])
+
+    def test_warnings_reach_the_user_and_the_author_when_the_run_starts(self) -> None:
+        from adapters.claude import lifecycle
+        start, value = self._start(lifecycle.Readiness(None, ("auditor: author opus, auditor fable",)))
+        start.assert_called_once()
+        self.assertIn("auditor: author opus, auditor fable", value["systemMessage"])
+        self.assertIn("auditor: author opus, auditor fable", value["hookSpecificOutput"]["additionalContext"])
+        _, quiet = self._start(lifecycle.Readiness(None))
+        self.assertNotIn("systemMessage", quiet)
+
+    def _verdict(self, *, stdout: str = "", raises: BaseException | None = None):
+        from adapters.claude import lifecycle
+        completed = subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+        runner = patch.object(lifecycle.subprocess, "run", side_effect=raises) if raises else \
+            patch.object(lifecycle.subprocess, "run", return_value=completed)
+        with runner as run:
+            readiness = lifecycle._preflight_gate({"cwd": "."})
+        return readiness, run
+
+    @staticmethod
+    def _check(check_id: str, status: str, detail: str) -> dict:
+        return {"id": check_id, "status": status, "detail": detail, "fix": ""}
+
+    def test_the_gate_passes_only_on_an_ok_verdict_and_carries_its_warnings(self) -> None:
+        warning = self._check("auditor", "WARN", "fable")
+        readiness, run = self._verdict(stdout=json.dumps(
+            {"ok": True, "reused": True, "failed": [], "warnings": [warning]}) + "\n")
+        self.assertIsNone(readiness.refusal)
+        self.assertEqual(readiness.warnings, ("auditor: fable",))
+        command = run.call_args.args[0]
+        self.assertEqual(command[1:5], [str(PLUGIN / "skills/empirica-preflight/scripts/preflight.py"), "--gate", "--host", "claude"])
+
+    def test_the_gate_names_the_failed_checks(self) -> None:
+        failed = {"ok": False, "reused": False, "warnings": [],
+                  "failed": [self._check("spikes:docker-isolated-v1", "FAIL", "Docker did not answer")]}
+        readiness, _ = self._verdict(stdout=json.dumps(failed))
+        self.assertIn("spikes:docker-isolated-v1: Docker did not answer", readiness.refusal)
+        self.assertIn("/empirica:empirica-preflight", readiness.refusal)
+
+    def test_no_verdict_a_malformed_one_a_timeout_or_a_missing_interpreter_refuses(self) -> None:
+        good = {"ok": True, "reused": False, "failed": [], "warnings": []}
+        malformed = ["", "not json", json.dumps([True]), json.dumps({**good, "ok": "yes"}),
+                     json.dumps({**good, "granted": True}), json.dumps({k: v for k, v in good.items() if k != "reused"}),
+                     json.dumps({**good, "failed": [self._check("x", "FAIL", "no")]}),
+                     json.dumps({**good, "ok": False}),
+                     json.dumps({**good, "warnings": [{"id": "x"}]})]
+        for stdout in malformed:
+            with self.subTest(stdout=stdout):
+                self.assertIn("gave no verdict", self._verdict(stdout=stdout)[0].refusal)
+        self.assertIn("did not finish", self._verdict(raises=subprocess.TimeoutExpired("x", 1))[0].refusal)
+        self.assertIn("could not run", self._verdict(raises=OSError("no python"))[0].refusal)
+
+    def test_the_author_records_where_its_model_came_from(self) -> None:
+        from adapters.claude import lifecycle
+        self.assertEqual(lifecycle._main_model_observed({"model": "claude-opus-5-6"}),
+                         ("claude-opus-5-6", "claude-hook-payload"))
+        self.assertEqual(lifecycle._main_model_observed({"agent_id": "a", "model": "claude-sonnet-5-6"})[1],
+                         "claude-main-transcript")
 
 
 class TransportProfileTests(unittest.TestCase):

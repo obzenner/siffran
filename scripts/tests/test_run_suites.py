@@ -156,15 +156,16 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(signal=signum.name), tempfile.TemporaryDirectory() as directory:
                 pidfile = Path(directory) / "pid"
                 process = self.start(f"stuck={stuck(pidfile)}", f"other={stuck(Path(directory) / 'pid2')}")
-                child = self.pid(pidfile)
-                self.assertTrue(alive(child))
+                # both suites must be running before the signal: on a slow runner the second may not have started
+                child, other = self.pid(pidfile), self.pid(Path(directory) / "pid2")
+                self.assertTrue(alive(child) and alive(other))
                 process.send_signal(signum)
                 output, _ = process.communicate(timeout=20)
                 self.assertEqual(process.returncode, 128 + signum)
                 self.assertIn("interrupted", output)
                 time.sleep(0.3)
                 self.assertFalse(alive(child), "the stuck suite's grandchild survived the runner")
-                self.assertFalse(alive(self.pid(Path(directory) / "pid2")))
+                self.assertFalse(alive(other), "the other suite's grandchild survived the runner")
 
     def test_a_failed_suite_log_is_printed_while_another_suite_still_runs(self):
         with tempfile.TemporaryDirectory() as directory:

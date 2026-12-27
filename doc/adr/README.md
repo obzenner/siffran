@@ -37,6 +37,7 @@ Deterministic evidence and a distinct, host-observed audit gate convergence; rou
 - [ADR-0066](0066-check-workspace-citations-verbatim-when-research-is-submitted.md) — Check workspace citations verbatim when research is submitted
 - [ADR-0067](0067-verify-every-research-record-by-its-class-and-surface-every-confirmation-it-still-needs.md) — Verify every research record by its class and surface every confirmation it still needs
 - [ADR-0072](0072-bind-human-decisions-to-a-core-owned-immutable-hitl-document.md) — Bind human decisions to a core-owned immutable HITL document
+- [ADR-0073](0073-let-auto-mode-finish-unattended-agent-owned-decisions-a-bounded-turn-end-and-a-partial-audit.md) — Let auto mode finish unattended: agent-owned decisions, a bounded turn end, and a partial audit
 
 ## Governance and budgets
 
@@ -58,6 +59,7 @@ Operational run state (active generations, freeze, freshness) and Git-backed kno
 - [ADR-0059](0059-batch-git-artifact-reads-without-changing-publication.md) — Batch Git artifact reads without changing publication
 - [ADR-0065](0065-observe-runs-through-a-plugin-owned-read-only-read-model-served-on-loopback.md) — Observe runs through a plugin-owned read-only read model served on loopback
 - [ADR-0070](0070-record-event-time-beside-the-record-never-inside-it.md) — Record event time beside the record, never inside it
+- [ADR-0071](0071-bind-spikes-to-qualified-docker-authority-per-run.md) — Bind single-container spikes to qualified Docker authority per run
 
 ## Hosts and compatibility
 
@@ -69,6 +71,8 @@ Adapters share one host-neutral bridge; Claude and Pi translate into it.
 - [ADR-0038](0038-warn-when-the-checkout-is-behind-the-installed-plugin.md) — Warn when the checkout is behind the installed plugin
 - [ADR-0068](0068-record-host-boundaries-as-data-and-end-every-turn-by-control-mode.md) — Record host boundaries as data and end every turn by control mode, on every host
 - [ADR-0069](0069-admit-hosts-and-audit-runtimes-by-range-and-observed-capability.md) — Admit hosts and audit runtimes by range and observed capability
+- [ADR-0074](0074-run-the-empirica-runtime-on-a-stock-python3-3-9-with-the-standard-library-only.md) — Run the Empirica runtime on a stock python3 3.9 with the standard library only
+- [ADR-0075](0075-refuse-to-start-a-run-on-a-machine-that-cannot-finish-it.md) — Refuse to start a run on a machine that cannot finish it
 
 ## Empirica 4.0 consolidation
 

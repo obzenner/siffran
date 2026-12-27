@@ -17,8 +17,7 @@ Host invocation arguments, when the host expands them: `$ARGUMENTS`
 
 Choose the host mode before routing:
 
-- **Native simple mode:** Codex activates this skill implicitly in native simple
-  mode; Methodologist Pi also uses it for the explicit `--simple <intent>`
+- **Native simple mode:** Methodologist Pi uses it for the explicit `--simple <intent>`
   automation path. This is a direct, stateless execution path: semantically select from the registry,
   announce the choice, and execute it without bridge/UI/workflow state. Do not
   invoke a slash command, `methodologist_select`, HumanPort, a widget, or
@@ -95,8 +94,7 @@ Every methodology file defines numbered phases. After reading the methodology:
 
 1. In structured bridge mode, if the host actually provides TaskCreate and
    TaskUpdate, create one task per phase, prefixed with the methodology name, and
-   set the first task to `in_progress`. If those capabilities are absent (as in
-   Codex), use the validated phase plan without claiming host-native tracking. In
+   set the first task to `in_progress`. If those capabilities are absent, use the validated phase plan without claiming host-native tracking. In
    native simple mode, create no task or workflow state.
 2. Announce the phase plan to the user in a compact list.
 

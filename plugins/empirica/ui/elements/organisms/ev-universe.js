@@ -139,7 +139,7 @@ class EvUniverse extends EvElement {
   #palette() {
     if (this.#colours) return this.#colours;
     const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
-    const tones = Object.fromEntries(catalogue.tones.map((k) => [k, v(`--tone-${k}`)]));
+    const tones = Object.fromEntries(catalogue.tones.map((k) => [k, v(`--tone-${k}-mark`)]));  // marks are graphics: the 3:1 mark, not the text tone
     const hues = Array.from({ length: G.island_hues }, (_, k) => v(`--island-${k + 1}`));
     this.#colours = { tones, hues, ring: v("--ring"), bg: v("--background") };
     return this.#colours;
@@ -277,7 +277,7 @@ class EvUniverse extends EvElement {
       named.forEach(({ p, k }, n) => {
         const b = boxes[n];
         names.push(b);
-        out.push(`<a class="pointer-events-auto absolute flex flex-col items-center text-center leading-none whitespace-nowrap hover:underline" href="${esc(d.list(p.id))}" data-island-label="${esc(p.id)}" title="${esc(`${p.label}${plain("list.join")}${words[n].sub}`)}" ${box(b)}><span class="text-3xs font-medium ${HUE[this.#L.islands[k].hue]}">${esc(words[n].name)}</span><span class="mt-3xs text-3xs tabular-nums text-muted-foreground">${words[n].html}</span></a>`);
+        out.push(`<a class="pointer-events-auto absolute flex flex-col items-center text-center leading-none whitespace-nowrap hover:underline" href="${esc(d.list(p.id))}" data-island-label="${esc(p.id)}" ${box(b)}><span class="text-3xs font-medium ${HUE[this.#L.islands[k].hue]}">${esc(words[n].name)}</span><span class="mt-3xs text-3xs tabular-nums text-muted-foreground">${words[n].html}</span></a>`);
       });
     }
     this.#names = names;  // the pulse rings stop short of them (#draw)
@@ -344,7 +344,7 @@ class EvUniverse extends EvElement {
     const said = plain(`${st.copy}.label`), ww = said.length * G.claim_char_px + G.claim_pad_px;
     const word = { x: -ww / 2, y: G.run_px + G.claim_gap_px, w: ww, h: G.word_px };
     const row = d.sheet?.row, claims = (row?.claims ?? []).slice(0, G.claims_cap);
-    const text = new Map(claims.map((cl) => [cl.id, `${cl.id} · ${clip(cl.text, G.claim_chars)}`]));
+    const text = new Map(claims.map((cl) => [cl.id, joined(cl.id, clip(cl.text, G.claim_chars))]));
     const widths = new Map([...text].map(([id, x]) => [id, x.length * G.claim_char_px + G.claim_pad_px]));
     const inside = { x: view.inset.left - c.sx, y: view.inset.top - c.sy, w: view.w - view.inset.left - view.inset.right, h: view.h - view.inset.top - view.inset.bottom };
     const graph = claimGraph(row?.root, claims, row?.edges, widths, GRAPH, [word], inside);
@@ -359,14 +359,14 @@ class EvUniverse extends EvElement {
       graph.root ? line({ x: c.sx, y: c.sy }, node(graph.root), "stroke-border") : "",
       ...chain.slice(1).map((p, n) => line(xy(chain[n]), xy(p), "stroke-muted-foreground"))].join("");
     const out = [`<svg class="absolute inset-0 size-full" aria-hidden="true" focusable="false" data-graph>${lines}</svg>`,
-      `<p class="absolute text-center text-xs font-medium tracking-wide uppercase leading-none ${TONE[st.tone]?.fg ?? TONE.neutral.fg}" data-run-word ${box({ ...word, x: c.sx + word.x, y: c.sy + word.y })}>${esc(said)}</p>`];
+      `<p class="absolute text-center text-map font-medium tracking-wide uppercase leading-none ${TONE[st.tone]?.fg ?? TONE.neutral.fg}" data-run-word ${box({ ...word, x: c.sx + word.x, y: c.sy + word.y })}>${esc(said)}</p>`];
     const r = G.claim_hit_px;
     for (const cl of claims) {
       const p = node(cl.id), sel = d.place.claim === cl.id, s = stateOf("claim", cl.state), marked = cl.kind !== "ordinary";
       const ring = marked ? `<circle r="${G.claim_px + 1}" fill="none" stroke="currentColor" stroke-dasharray="${G.shore_dash.join(" ")}"></circle>` : "";
       out.push(`<a class="pointer-events-auto absolute flex items-center justify-center rounded-full ${sel ? "ring-2 ring-ring" : ""}" href="${esc(d.href({ claim: sel ? null : cl.id }))}" data-orbit="${esc(cl.id)}" ${sel ? 'aria-current="true"' : ""} data-cx="${Math.round(p.x)}" data-cy="${Math.round(p.y)}" ${box({ x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r })} title="${esc(joined(cl.text, plain(`${s.copy}.label`), marked ? plain(`kind.${cl.kind}`) : ""))}">${shapeSvg("claim", cl.state, G.claim_px - 1, ring)}<span class="sr-only">${esc(cl.text)} ${t(`${s.copy}.label`)}${marked ? ` ${t(`kind.${cl.kind}`)}` : ""}</span></a>`);
       const lb = graph.labels.get(cl.id);
-      if (lb) out.push(`<a class="pointer-events-auto absolute truncate text-xs font-normal leading-none whitespace-nowrap text-muted-foreground hover:underline" href="${esc(d.href({ claim: sel ? null : cl.id }))}" tabindex="-1" aria-hidden="true" data-orbit-label="${esc(cl.id)}" title="${esc(cl.text)}" ${box({ ...lb, x: c.sx + lb.x, y: c.sy + lb.y })}>${esc(text.get(cl.id))}</a>`);
+      if (lb) out.push(`<a class="pointer-events-auto absolute truncate text-map font-normal leading-none whitespace-nowrap text-muted-foreground hover:underline" href="${esc(d.href({ claim: sel ? null : cl.id }))}" tabindex="-1" aria-hidden="true" data-orbit-label="${esc(cl.id)}" title="${esc(cl.text)}" ${box({ ...lb, x: c.sx + lb.x, y: c.sy + lb.y })}>${esc(text.get(cl.id))}</a>`);
     }
     attempts.forEach((a, n) => {
       if (!chain.length) return;
@@ -398,15 +398,20 @@ class EvUniverse extends EvElement {
   #paintTop() {
     const d = this.data, s = d.summary, level = this.#level, i = level === "run" ? this.#index(s.marks, d.place.run) : -1;
     const project = s.projects.find((p) => p.id === (i >= 0 ? s.projects[s.marks.project[i]].id : d.place.zoom));
-    // one line: the store's crumb whole, the project's and the run's truncated, the whole path in the title
+    // one line: the store's crumb whole, the project's and the run's truncated, each whole in its own title (the run's goal is
+    // cut to 48 characters, and both may be cut to the bar's width)
     const crumb = [`<a class="shrink-0 whitespace-nowrap hover:underline" href="${esc(d.href({ zoom: null, run: null, claim: null }))}" data-crumb="store">${count("universe.all", s.coverage.runs, { n: num(s.coverage.runs) })}</a>`];
-    const path = [plainCount("universe.all", s.coverage.runs, { n: num(s.coverage.runs) })];
-    if (project) { crumb.push(`<a class="min-w-0 truncate whitespace-nowrap hover:underline" href="${esc(d.href({ zoom: project.id, run: null, claim: null }))}" data-crumb="project">${esc(project.label)}</a>`); path.push(project.label); }
-    if (level === "run") { const goal = d.sheet?.row?.goal ?? d.place.run; crumb.push(`<span class="min-w-0 truncate whitespace-nowrap text-muted-foreground" data-crumb="run">${esc(clip(goal, 48))}</span>`); path.push(goal); }
+    if (project) { crumb.push(`<a class="min-w-0 truncate whitespace-nowrap hover:underline" href="${esc(d.href({ zoom: project.id, run: null, claim: null }))}" title="${esc(project.label)}" data-crumb="project">${esc(project.label)}</a>`); }
+    if (level === "run") { const goal = d.sheet?.row?.goal ?? d.place.run; crumb.push(`<span class="min-w-0 truncate whitespace-nowrap text-muted-foreground" title="${esc(goal)}" data-crumb="run">${esc(clip(goal, 48))}</span>`); }
     const needs = s.facets.standing.needs_human ?? 0;
     const pill = needs ? `<a class="pointer-events-auto rounded-full bg-tone-human px-s py-2xs text-2xs font-medium text-background hover:underline" href="${esc(d.needsAll)}" data-needs-pill>${count("universe.pill", needs, { n: num(needs) })}</a>` : "";
-    morph(this.querySelector("[data-top]"), `<div class="flex min-w-0 flex-1"><nav class="pointer-events-auto flex min-w-0 items-center gap-xs overflow-hidden rounded-m border border-border bg-background px-xs py-3xs text-2xs whitespace-nowrap" aria-label="${t("universe.crumbs")}" title="${esc(path.join(" › "))}" data-crumbs>${crumb.join(`<span class="shrink-0 text-muted-foreground" aria-hidden="true">›</span>`)}</nav></div>
-      <div class="flex flex-1 justify-center" data-more-slot></div><div class="flex flex-1 justify-end">${pill}</div>`);
+    // three fixed hosts, drawn once: the crumb and the pill are morphed in their own, and the centre slot is #paintMore's
+    // alone (a morph of the whole bar emptied the slot, and #paintMore, seeing its own last html, never drew it again)
+    const top = this.querySelector("[data-top]");
+    if (!top.querySelector("[data-more-slot]"))
+      top.innerHTML = `<div class="flex min-w-0 flex-1" data-top-crumbs></div><div class="flex flex-1 justify-center" data-more-slot></div><div class="flex flex-1 justify-end" data-top-pill></div>`;
+    morph(top.querySelector("[data-top-crumbs]"), `<nav class="pointer-events-auto flex min-w-0 items-center gap-xs overflow-hidden rounded-m border border-border bg-background px-xs py-3xs text-2xs whitespace-nowrap" aria-label="${t("universe.crumbs")}" data-crumbs>${crumb.join(`<span class="shrink-0 text-muted-foreground" aria-hidden="true">${t("crumbs.sep")}</span>`)}</nav>`);
+    morph(top.querySelector("[data-top-pill]"), pill);
   }
   /** The bottom bar: the period, then the trophy chips (each the observer's count, lighting its runs), and the key's toggle. */
   #paintBottom() {
@@ -418,7 +423,10 @@ class EvUniverse extends EvElement {
     }).join("");
     const chips = enums.flag.map((f) => {
       const on = d.place.hl === f;
-      return `<a class="${chip} ${on ? "border-ring bg-background text-foreground" : "border-border bg-background hover:bg-muted"}" href="${esc(d.href({ hl: on ? null : f }))}" aria-pressed="${on}" data-hl="${f}"><span class="shrink-0 text-xs font-medium tabular-nums leading-none text-foreground">${num(FLAG_COUNT[f](a))}</span><span class="min-w-0 truncate leading-none" title="${count(`chip.flag.${f}`, FLAG_COUNT[f](a))}">${count(`chip.flag.${f}`, FLAG_COUNT[f](a))}</span></a>`;
+      // the title says the whole fact, in its window, and what selecting does: the chip's own words are short and may be cut
+      const n = FLAG_COUNT[f](a), within = d.place.since !== null ? plain("chip.window.since") : plain(`chip.window.${d.place.period}`);
+      const title = `${plainCount(`chip.title.${f}`, n, { n: num(n), within })} ${plain(on ? "chip.unlight" : "chip.light")}`;
+      return `<a class="${chip} ${on ? "border-ring bg-background text-foreground" : "border-border bg-background hover:bg-muted"}" href="${esc(d.href({ hl: on ? null : f }))}" aria-pressed="${on}" data-hl="${f}" title="${esc(title)}"><span class="shrink-0 text-xs font-medium tabular-nums leading-none text-foreground">${num(n)}</span><span class="min-w-0 truncate leading-none">${count(`chip.flag.${f}`, FLAG_COUNT[f](a))}</span></a>`;
     }).join("");
     const toggle = this.#keyOpen ? "" : `<button type="button" class="${chip} ml-auto border-border bg-background hover:bg-muted" data-key-toggle>${t("universe.key.show")}</button>`;
     morph(this.querySelector("[data-bottom]"), `<nav class="pointer-events-auto flex h-xl shrink-0 items-center gap-3xs rounded-m border border-border bg-background px-3xs text-2xs text-muted-foreground" aria-label="${t("universe.chips")}" data-chips>${periods}</nav>${chips}${toggle}`);
@@ -447,7 +455,7 @@ class EvUniverse extends EvElement {
     const shown = level === "store" ? callouts(s.needs, (n) => this.#index(s.marks, n.id) >= 0, 0, G.callouts, (n) => s.marks.project[this.#index(s.marks, n.id)]).shown : [];
     const zoom = i >= 0 ? s.projects[s.marks.project[i]].id : d.place.zoom;
     const items = mirror({ level: level === "run" ? "project" : level, summary: s, zoom, shown, cap: G.mirror_cap });
-    const islands = items.islands.map((p) => `<li><a href="${esc(d.href({ zoom: p.id, run: null, claim: null }))}" data-mirror-island="${esc(p.id)}">${count("universe.island", p.runs, { name: esc(p.label), n: num(p.runs) })}</a></li>`).join("");
+    const islands = items.islands.map((p) => `<li><a href="${esc(d.href({ zoom: p.id, run: null, claim: null }))}" data-mirror-island="${esc(p.id)}">${count("universe.island", p.runs, { name: p.label, n: num(p.runs) })}</a></li>`).join("");
     const runs = items.runs.map((r) => {
       const standing = r.standing ?? "needs_human", goal = d.goals.get(r.id);
       const words = joined(goal ? esc(clip(goal, 80)) : "", t(`${stateOf("standing", standing).copy}.label`), r.need ? t(`ask.${r.need.ask}`) : "", r.attempt > 1 ? t("row.attempt.short", { at: r.attempt }) : "");

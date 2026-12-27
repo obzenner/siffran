@@ -8,7 +8,6 @@ from .completion import REPORT_CONVERGENCE, StopResult, build_stop_request, disp
 from .correlation import PROTOCOL, CorrelationError, correlate, request_id
 from .fail_direction import FailureDirection, blocks_on_failure, failure_direction
 from .invocation import Invocation, parse_invocation
-from .preflight import diagnose
 from .restore import (
     build_get_argument_request,
     build_restore_request,
@@ -64,7 +63,6 @@ __all__ = [
     "build_stop_request",
     "context_from_payload",
     "correlate",
-    "diagnose",
     "dispatch",
     "dispatch_child_reserve",
     "dispatch_get_argument",

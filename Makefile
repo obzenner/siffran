@@ -18,7 +18,28 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
-PYTHON ?= python3
+# HOST_PATH is the PATH the outermost make started with, before the dev venv is put in front of it below. It is exported,
+# so a nested make (every `make check` suite is one) and a host launched by claude-dev/pi-dev see the user's PATH, not
+# the venv's.
+ifeq ($(origin HOST_PATH),undefined)
+export HOST_PATH := $(PATH)
+endif
+# BASE_PYTHON is the interpreter users' hosts run: the python3 on HOST_PATH, with the standard library only (ADR-0074).
+# PYTHON runs the checks and tests: the locked dev interpreter once `make dev-install` has built .venv, else
+# `python3` (the tests use jsonschema as the reference validator, and Hypothesis). That the runtime needs nothing but the
+# standard library, down to the floor, is proven by empirica-runtime-check on BASE_PYTHON and FLOOR_PYTHON, not by
+# which Python the tests run on.
+ifeq ($(origin BASE_PYTHON),undefined)
+BASE_PYTHON := $(shell PATH='$(HOST_PATH)'; export PATH; command -v python3)
+endif
+# FLOOR_PYTHON is an interpreter at the floor, the version PYTHON_FLOOR in plugins/empirica/core/__init__.py names:
+# stock macOS /usr/bin/python3 when it is that version, else a uv-managed one (`uv python install $(FLOOR_VERSION)`).
+# Empty when neither exists.
+FLOOR_VERSION := $(shell sed -n 's/^PYTHON_FLOOR = (\([0-9]*\), \([0-9]*\)).*/\1.\2/p' $(CURDIR)/plugins/empirica/core/__init__.py)
+ifeq ($(origin FLOOR_PYTHON),undefined)
+FLOOR_PYTHON := $(shell for p in /usr/bin/python3 "$$(uv python find --no-project --managed-python $(FLOOR_VERSION) 2>/dev/null)"; do \
+	[ -x "$$p" ] && [ "$$("$$p" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" = "$(FLOOR_VERSION)" ] && { echo "$$p"; break; }; done)
+endif
 BACKEND ?= docker
 PLUGINS_DIR := plugins
 SCRIPTS := scripts
@@ -61,9 +82,27 @@ EMPIRICA_OBSERVER_TESTS := $(PLUGINS_DIR)/empirica/tests/test_observer.py
 EMPIRICA_OBSERVER_DISCOVERY_TESTS := $(PLUGINS_DIR)/empirica/tests/test_observer_discovery.py
 EMPIRICA_OBSERVER_SERVER_TESTS := $(PLUGINS_DIR)/empirica/tests/test_observer_server.py
 EMPIRICA_UI := $(PLUGINS_DIR)/empirica/ui
-# The pinned Python dev tools (requirements-dev.txt: Hypothesis, mutmut with whatthepatch, jsonschema), installed by `make dev-install`.
+# The dev environment uv owns: pyproject.toml (dependency group `dev`: Hypothesis, jsonschema, mutmut with whatthepatch,
+# ruff), uv.lock (exact hashed pins) and .python-version (a uv-managed interpreter), synced by `make dev-install`.
 VENV := $(CURDIR)/.venv
 DEV_PYTHON := $(VENV)/bin/python
+# Once `make dev-install` has made it, the dev environment comes first on every recipe's PATH, so `python3` (and a
+# child process that runs `python3`, such as a host bridge under test) is the locked interpreter, never whatever the
+# system has. Real hosts launched by claude-dev/pi-dev get HOST_PATH instead. This is decided when make reads the
+# Makefile, so on a fresh clone run `make dev-install` on its own before the checks, not in the same invocation.
+# PYTHON is the absolute path, not `python3`: GNU Make 3.81 runs a recipe line without shell metacharacters by exec,
+# and that lookup uses make's own PATH, not the exported one, so a bare `python3` there would miss .venv.
+# The pinned command-line tools (`make tools-install`: adrs and actionlint, from scripts/tools.json, digest-checked) come next on the
+# recipes' PATH once installed, so a check runs the pinned version rather than whatever the system has.
+TOOLS_BIN := $(CURDIR)/.cache/tools/bin
+ifneq ($(wildcard $(TOOLS_BIN)),)
+export PATH := $(TOOLS_BIN):$(PATH)
+endif
+ifneq ($(wildcard $(DEV_PYTHON)),)
+export PATH := $(VENV)/bin:$(PATH)
+PYTHON ?= $(DEV_PYTHON)
+endif
+PYTHON ?= python3
 EMPIRICA_OBSERVE := $(PLUGINS_DIR)/empirica/adapters/observer/cli.py
 EMPIRICA_GIT_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/git/tests/test_git_artifact_repo.py
 EMPIRICA_GIT_IO_BOOTSTRAP_TESTS := $(PLUGINS_DIR)/empirica/adapters/git/tests/test_git_io_bootstrap.py
@@ -72,11 +111,9 @@ EMPIRICA_IDENTITY_TESTS := $(PLUGINS_DIR)/empirica/tests/test_identity.py
 EMPIRICA_HOST_RUNTIME_TESTS := $(PLUGINS_DIR)/empirica/tests/test_host_runtime.py
 EMPIRICA_IDENTITY_PI_LEVEL_TESTS := $(PLUGINS_DIR)/empirica/tests/test_identity_pi_levels.py
 EMPIRICA_ARCHITECTURE_TESTS := $(SCRIPTS)/tests/test_validate_empirica_architecture.py
-METHODOLOGIST_CODEX_MCP_TESTS := $(PLUGINS_DIR)/methodologist/adapters/codex/tests/test_mcp_server.py
+METHODOLOGIST_MCP_TESTS := $(PLUGINS_DIR)/methodologist/adapters/mcp/tests/test_mcp_server.py
 EMPIRICA_CLAUDE_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/claude/tests/test_claude_adapter.py
 EMPIRICA_CLAUDE_ADAPTER_CONFORMANCE_TESTS := $(PLUGINS_DIR)/empirica/adapters/claude/tests/test_claude_adapter_conformance.py
-EMPIRICA_CODEX_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/codex/tests/test_codex_adapter.py
-EMPIRICA_CODEX_ADAPTER_CONFORMANCE_TESTS := $(PLUGINS_DIR)/empirica/adapters/codex/tests/test_codex_adapter_conformance.py
 METHODOLOGIST_CORE_TESTS := $(PLUGINS_DIR)/methodologist/tests/test_core.py
 MARKETPLACE := .claude-plugin/marketplace.json
 
@@ -97,7 +134,7 @@ endif
 
 .PHONY: help
 help: ## Show this help (generated from target descriptions)
-	@printf '$(BOLD)siffran$(RESET) — Claude Code, Codex, and Pi plugin collection\n\n'
+	@printf '$(BOLD)siffran$(RESET) — Claude Code and Pi plugin collection\n\n'
 	@printf '$(BOLD)Usage:$(RESET) make <target>\n\n'
 	@awk 'BEGIN {FS = ":.*?## "} \
 		/^## ---/ { printf "\n$(BOLD)%s$(RESET)\n", substr($$0, 8); next } \
@@ -116,16 +153,16 @@ help: ## Show this help (generated from target descriptions)
 # one status line each, the full log only for a failure). Each test module belongs to exactly one
 # fast suite or to a named integration target (guarded by scripts/tests/test_suite_ownership.py).
 # `make check JOBS=<n>` caps how many run at once; the scheduling rule is owned by doc/testing.md.
-FAST_SUITES := static core evidence observer claude codex pi ui
-CI_SUITES := static core evidence observer claude codex
+FAST_SUITES := static core evidence observer claude pi ui
+CI_SUITES := static core evidence observer claude
 ifeq ($(PI_CHECKS),1)
 CI_SUITES += pi ui
 endif
 RUN_SUITES = $(PYTHON) $(SCRIPTS)/run_suites.py $(foreach s,$1,$(s)='$(MAKE) --no-print-directory check-$(s)')
 
-.PHONY: check check-ci check-static check-core check-evidence check-observer check-claude check-codex check-pi check-ui pi-governance-dialog-golden
+.PHONY: check check-ci check-static check-core check-evidence check-observer check-claude check-pi check-ui pi-governance-dialog-golden
 
-check-core check-observer check-claude check-codex check-pi \
+check-core check-observer check-claude check-pi \
 empirica-bridge-composition-check empirica-core-integration empirica-v2-check \
 empirica-host-integration empirica-governance-bridge-check: \
 export EMPIRICA_SANDBOX_HOME := $(EMPIRICA_TEST_SANDBOX_HOME)
@@ -138,10 +175,10 @@ check-ci: ## Fast contributor gate except Pi and UI (PI_CHECKS=1 includes them),
 	@$(call RUN_SUITES,$(CI_SUITES))
 	@printf '\n$(BOLD)CI checks passed.$(RESET)\n'
 
-check-static: lint validate docs-check adr-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config
+check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check ci-unit-check workflow-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor, CI path selection, pinned tools and the workflows
 	@printf '$(BOLD)==> static suite ok$(RESET)\n'
 
-check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
+check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check empirica-preflight-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
 	@printf '$(BOLD)==> core suite$(RESET)\n'
 	@$(PYTHON) lib/obligations/tests/test_obligations.py
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_FRESHNESS_TESTS)
@@ -151,6 +188,7 @@ check-core: empirica-author-view-golden empirica-governance-dialog-golden empiri
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_LOCATION_TESTS)
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_PUBLIC_TOOLS_TESTS)
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_author_view
+	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_json_schema
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_context_economy
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_hitl_document
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_evidence_document_binding
@@ -198,7 +236,7 @@ check-core: empirica-author-view-golden empirica-governance-dialog-golden empiri
 		test_governance.GovernanceServiceTests.test_F2_a_pending_raise_with_the_run_total_spent_and_a_revision_left_offers_the_change_and_the_stop \
 		test_governance.GovernanceServiceTests.test_F2_a_pending_raise_with_the_run_total_spent_and_no_revision_left_names_the_stop_alone
 
-check-evidence: ## Fast evidence rules: citations, confirmation, scenarios, A1 boundaries, home isolation, host adapter contracts
+check-evidence: dev-python ## Fast evidence rules: citations, confirmation, scenarios, A1 boundaries, home isolation, host adapter contracts
 	@printf '$(BOLD)==> evidence suite$(RESET)\n'
 	@$(PYTHON) $(EMPIRICA_CITATION_TESTS)
 	@cd $(PLUGINS_DIR)/empirica/tests/v2 && PYTHONPATH=..:../.. $(PYTHON) -m unittest -q test_evidence_confirmation test_evidence_freshness test_evidence_hosts test_evidence_scenarios test_evidence_write_first test_a1_boundaries test_home_isolation test_public_host_path
@@ -225,28 +263,15 @@ observer-smoke: ## One timed smoke run of the observer at the realistic size (1,
 	@printf '$(BOLD)==> observer smoke run at 1,000 runs$(RESET)\n'
 	@cd $(PLUGINS_DIR)/empirica/tests/v2 && PYTHONPATH=.:..:../..:../../../../scripts $(PYTHON) -m unittest -v test_observer_smoke
 
-check-claude: ## Fast Claude payload, lifecycle translation, and fail-closed adapter tests
+check-claude: methodologist-mcp-check dev-python ## Fast Claude payload, lifecycle translation, fail-closed adapter, and Methodologist MCP tests
 	@printf '$(BOLD)==> claude suite$(RESET)\n'
 	@$(PYTHON) $(EMPIRICA_CLAUDE_ADAPTER_TESTS)
 	@$(MAKE) --no-print-directory empirica-governance-host-check ARGS='-k host_owned'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k test_post_model_switch_updates_read_only_context_without_revoking_approval'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k ClaudeAuditorAliasTests'
+	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k PreflightGateTests'
 
-check-codex: methodologist-codex-check empirica-codex-check ## Fast Codex package, hook, payload, and MCP tests
-	@cd $(PLUGINS_DIR)/empirica/adapters/codex/tests && $(PYTHON) -m unittest -q \
-		test_codex_adapter.ExactV2ProfileTests.test_profile_id_is_the_exact_codex_registry_profile \
-		test_codex_adapter.ExactV2ProfileTests.test_stop_hook_deadline_is_pinned_for_bounded_stop_reconciliation \
-		test_codex_adapter.ExactV2ProfileTests.test_transport_dispatches_via_bridge_handle_with_profile_and_no_cwd \
-		test_codex_adapter.CorrelationTests \
-		test_codex_adapter.OfficialShapeTests \
-		test_codex_adapter.StartRunTests \
-		test_codex_adapter.ResolveRunTests \
-		test_codex_adapter.RemovedAndTrustedSurfacesTests \
-		test_codex_adapter.UnsupportedLifecycleTests.test_stop_fails_closed_when_evaluation_transport_breaks_after_resolution \
-		test_codex_adapter.StoreIsolationTests
-	@printf '$(BOLD)==> codex suite ok$(RESET)\n'
-
-check-pi: pi-governance-dialog-golden pi-bundle-check methodologist-pi-check empirica-pi-check pi-auditor-resolution-unit-check empirica-identity-pi-levels-check empirica-pi-private-bridge-check ## Fast Pi package, type, unit, guard, and bounded bridge tests — needs Node
+check-pi: dev-python pi-governance-dialog-golden pi-bundle-check methodologist-pi-check empirica-pi-check pi-auditor-resolution-unit-check empirica-identity-pi-levels-check empirica-pi-private-bridge-check ## Fast Pi package, type, unit, guard, and bounded bridge tests — needs Node
 	@printf '$(BOLD)==> pi suite ok$(RESET)\n'
 
 check-ui: ui-deps ## Fast observer-UI checks: every Vitest unit test (client, filters, layout, conventions, the elements and the page in happy-dom, properties over schema-derived rows and sheets, fixed fast-check seed; no watch, no coverage) and the audit — needs Node and make ui-install
@@ -305,16 +330,14 @@ empirica-v2-check: dev-python ## Diagnose v2 behavior with unittest discovery (t
 empirica-activation-lifecycle-check: ## Check isolated Claude hook lifecycle (ARGS="-k test_name" selects cases)
 	@$(PYTHON) $(EMPIRICA_ACTIVATION_TESTS) $(ARGS)
 
-empirica-host-integration: empirica-activation-lifecycle-check empirica-governance-bridge-check ## Diagnose simulated Claude/Codex/Pi lifecycle conformance
-	@$(PYTHON) $(EMPIRICA_CODEX_ADAPTER_TESTS)
+empirica-host-integration: empirica-activation-lifecycle-check empirica-governance-bridge-check ## Diagnose simulated Claude/Pi lifecycle conformance
 	@$(PYTHON) $(EMPIRICA_CLAUDE_ADAPTER_CONFORMANCE_TESTS)
-	@$(PYTHON) $(EMPIRICA_CODEX_ADAPTER_CONFORMANCE_TESTS)
 
 .PHONY: test
 test: check ## Alias for the complete fast contributor gate, including validator unit tests
 
 .PHONY: lint
-lint: ## Lint Python hooks, tests, and scripts (ruff; fails when ruff is missing unless EMPIRICA_ALLOW_SKIP=1)
+lint: ## Lint Python hooks, tests, and scripts (ruff, rules from pyproject.toml: the locked one in .venv after make dev-install, else ruff on PATH; fails when ruff is missing unless EMPIRICA_ALLOW_SKIP=1)
 	@printf '$(BOLD)==> lint$(RESET)\n'
 	@if command -v ruff >/dev/null 2>&1; then \
 		ruff check $(PLUGINS_DIR) lib $(SCRIPTS); \
@@ -407,6 +430,26 @@ vendor-check: ## Verify Empirica's obligation and runtime-contract vendor copies
 	@$(PYTHON) $(SCRIPTS)/check_contract_vendor.py
 
 .PHONY: activation-check
+.PHONY: empirica-runtime-check
+empirica-runtime-check: ## Check the runtime starts on the host python3 (BASE_PYTHON) and on a Python at the floor (FLOOR_PYTHON: stock macOS /usr/bin/python3 or a uv-managed one, found by version) with the standard library only: every module imports, every import is stdlib, every entry point starts, and below the floor one line says why (fails without a floor interpreter unless EMPIRICA_ALLOW_SKIP=1; `uv python install` the floor version to get one)
+	@printf '$(BOLD)==> empirica runtime: standard library only, at the Python floor$(RESET)\n'
+	@if [ -z "$(BASE_PYTHON)" ]; then \
+		printf 'error: no python3 on PATH (the host interpreter the runtime check runs on; set BASE_PYTHON=)\n' >&2; exit 1; fi
+	@if [ -n "$(FLOOR_PYTHON)" ]; then \
+		"$(BASE_PYTHON)" $(SCRIPTS)/check_runtime_python.py --require-floor "$(BASE_PYTHON)" "$(FLOOR_PYTHON)"; \
+	elif [ "$${EMPIRICA_ALLOW_SKIP:-}" = 1 ]; then \
+		printf '$(DIM)note: no Python $(FLOOR_VERSION) found — floor explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
+		"$(BASE_PYTHON)" $(SCRIPTS)/check_runtime_python.py "$(BASE_PYTHON)"; \
+	else \
+		printf 'error: no Python $(FLOOR_VERSION) found: neither /usr/bin/python3 nor a uv-managed one is that version (run `uv python install $(FLOOR_VERSION)`, give FLOOR_PYTHON=, or set EMPIRICA_ALLOW_SKIP=1 to skip the floor explicitly)\n' >&2; exit 1; \
+	fi
+	@"$(BASE_PYTHON)" $(SCRIPTS)/tests/test_check_runtime_python.py
+
+.PHONY: floor-python-install
+floor-python-install: ## Install a uv-managed Python at the runtime floor (FLOOR_VERSION, from PYTHON_FLOOR) for empirica-runtime-check, unless /usr/bin/python3 or uv already has one (stock macOS does); run it on its own, before the checks
+	@if [ -n "$(FLOOR_PYTHON)" ]; then printf 'Python $(FLOOR_VERSION) found: %s\n' "$(FLOOR_PYTHON)"; \
+	else uv python install $(FLOOR_VERSION); fi
+
 activation-check: ## Verify Empirica runtime isolation and thin Claude hook activation
 	@printf '$(BOLD)==> empirica activation$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/validate_empirica_activation.py
@@ -414,20 +457,24 @@ activation-check: ## Verify Empirica runtime isolation and thin Claude hook acti
 
 # The Python dev tools. `dev-install` is an install step: it runs with the real HOME (the user's uv may be a firewall shim
 # that reads its configuration there). The checks only require it (`dev-python`): they never install.
-.PHONY: dev-install dev-python
-dev-install: ## Install the pinned Python dev tools (requirements-dev.txt: Hypothesis, mutmut with whatthepatch, jsonschema) into the gitignored .venv with uv
-	@printf '$(BOLD)==> installing Python dev tools into .venv (uv)$(RESET)\n'
-	@uv venv --quiet --allow-existing --python "$$(command -v $(PYTHON))" $(VENV)
-	@uv pip sync --quiet --python $(DEV_PYTHON) --require-hashes requirements-dev.txt
+.PHONY: dev-install dev-python tools-install
+dev-install: ## Install the dev Python (.python-version, uv-managed) and the locked dev tools (pyproject.toml group dev, uv.lock: Hypothesis, jsonschema, mutmut with whatthepatch, ruff) into the gitignored .venv with uv, then the pinned command-line tools (make tools-install)
+	@printf '$(BOLD)==> syncing the dev environment into .venv (uv)$(RESET)\n'
+	@UV_PROJECT_ENVIRONMENT=$(VENV) uv sync --quiet --locked
 	@touch $(VENV)/installed
+	@$(MAKE) --no-print-directory tools-install
+
+tools-install: ## Install the pinned command-line tools the static checks run (scripts/tools.json: adrs, actionlint; one version and SHA-256 per platform, checked before extraction) into the gitignored .cache/tools/bin, first on every recipe's PATH from then on; fetches with curl, a second run fetches nothing
+	@printf '$(BOLD)==> pinned command-line tools into .cache/tools/bin$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/install_tools.py
 
 ui-deps:
 	@if [ ! -d $(EMPIRICA_UI)/node_modules/fast-check ] || [ ! -x $(EMPIRICA_UI)/node_modules/.bin/vitest ]; then \
 		printf 'the pinned UI dev tools are missing: run make ui-install\n' >&2; exit 1; fi
 
 dev-python:
-	@if [ ! -f $(VENV)/installed ] || [ requirements-dev.txt -nt $(VENV)/installed ]; then \
-		printf 'the pinned Python dev tools are missing or older than requirements-dev.txt: run make dev-install\n' >&2; exit 1; fi
+	@if [ ! -f $(VENV)/installed ] || [ uv.lock -nt $(VENV)/installed ] || [ .python-version -nt $(VENV)/installed ]; then \
+		printf 'the dev environment is missing or older than uv.lock or .python-version: run make dev-install\n' >&2; exit 1; fi
 
 # devDependencies (typescript, @types/node, and pi-subagents as a unit-test fixture only — never a
 # runtime provisioned by this checkout) that turn the Pi adapter typecheck
@@ -448,11 +495,10 @@ methodologist-pi-check: node_modules ## Validate the Methodologist Pi adapter pa
 	@printf '$(BOLD)==> methodologist Pi adapter$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/validate_pi_adapter.py plugins/methodologist
 
-.PHONY: methodologist-codex-check
-methodologist-codex-check: ## Deterministically validate the Methodologist Codex package and MCP bridge
-	@printf '$(BOLD)==> methodologist Codex package$(RESET)\n'
-	@$(PYTHON) $(SCRIPTS)/validate_codex_plugin.py
-	@$(PYTHON) $(METHODOLOGIST_CODEX_MCP_TESTS)
+.PHONY: methodologist-mcp-check
+methodologist-mcp-check: ## Test the Methodologist MCP server Claude Code starts from .mcp.json (stdio JSON-RPC to the methodologist/v1 bridge)
+	@printf '$(BOLD)==> methodologist MCP server$(RESET)\n'
+	@$(PYTHON) $(METHODOLOGIST_MCP_TESTS)
 
 .PHONY: pi-bundle-check
 pi-bundle-check: node_modules ## Validate repository-root Pi package composition without rerunning adapter tests
@@ -525,11 +571,6 @@ pi-subagents-inventory: node_modules ## Regenerate the reviewed inventory of the
 pi-preflight-fixture: node_modules ## Re-capture the real preflight fixture of the pi-subagents at PACKAGE_ROOT (default: the devDependency)
 	@node $(SCRIPTS)/capture_pi_preflight_fixture.mjs --package-root "$(or $(PACKAGE_ROOT),$(CURDIR)/node_modules/pi-subagents)"
 
-.PHONY: empirica-codex-check
-empirica-codex-check: ## Validate the Empirica Codex manifest, hooks, and package layout (no host execution)
-	@printf '$(BOLD)==> empirica Codex adapter$(RESET)\n'
-	@$(PYTHON) $(SCRIPTS)/validate_codex_adapter.py
-
 # Empirica target-state architecture validator. Structural-only: ownership/dependency
 # direction, subtraction (forbidden files/symbols/fields/actions/protocols), thin hooks,
 # public-contract/profile alignment, and Make lifecycle. ADR 0060 composes this target into
@@ -585,6 +626,29 @@ lifecycle-gates-unit-check: ## Test through make that lint and adr-check fail wi
 	@printf '$(BOLD)==> lifecycle gates$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/tests/test_lifecycle_gates.py
 
+# GitHub Actions (.github/workflows, doc/testing.md "Continuous integration"). The PR workflow's first job pipes the
+# changed paths into ci-paths and appends its output to $GITHUB_OUTPUT, so stdout carries only the job lines.
+.PHONY: ci-paths ci-unit-check workflow-check
+ci-paths: ## Name the extra CI jobs a change needs (platforms, pi, ui, docker): changed paths on stdin, one `job=true|false` line each; an unknown path fails closed to the code jobs, no paths (or ALL=1) to every job
+	@$(PYTHON) $(SCRIPTS)/ci_paths.py $(if $(ALL),--all)
+
+ci-unit-check: ## Test the CI path classifier (fail-closed rules, the exact make ci-paths output), the pinned tool installer (digest before extraction, closed manifest; no network) and the workflow validator (each rule against a seeded tree)
+	@printf '$(BOLD)==> CI paths and pinned tools$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/tests/test_ci_paths.py
+	@$(PYTHON) $(SCRIPTS)/tests/test_install_tools.py
+	@$(PYTHON) $(SCRIPTS)/tests/test_check_workflows.py
+
+workflow-check: ## Check .github: scripts/check_workflows.py (remote actions pinned to a commit, every `make` target and .github/scripts file a step runs exists, permissions and job time limits declared), then actionlint (pinned, make tools-install; shellcheck and pyflakes off, so the verdict does not depend on what else is installed; fails when actionlint is missing unless EMPIRICA_ALLOW_SKIP=1)
+	@printf '$(BOLD)==> workflows$(RESET)\n'
+	@$(PYTHON) $(SCRIPTS)/check_workflows.py
+	@if command -v actionlint >/dev/null 2>&1; then \
+		actionlint -shellcheck= -pyflakes=; \
+	elif [ "$${EMPIRICA_ALLOW_SKIP:-}" = 1 ]; then \
+		printf '$(DIM)note: actionlint not installed — workflow lint explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
+	else \
+		printf 'error: actionlint not installed (run make tools-install, or set EMPIRICA_ALLOW_SKIP=1 to skip the workflow lint explicitly)\n' >&2; exit 1; \
+	fi
+
 ## --- Qualify
 
 .PHONY: empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-fixtures empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check generic-docker-qualify-candidate generic-docker-install-candidate empirica-generic-harness-check empirica-generic-execution-check
@@ -623,6 +687,26 @@ generic-docker-qualify-candidate: ## QUALIFY ONLY: write a private candidate wit
 generic-docker-install-candidate: ## EXPLICIT INSTALL: validate/publish CANDIDATE= for PROFILE= into SANDBOX_HOME=; never qualifies or acquires images
 	@test -n "$(PROFILE)" -a -n "$(CANDIDATE)" -a -n "$(SANDBOX_HOME)" || { echo 'PROFILE, CANDIDATE, and SANDBOX_HOME are required' >&2; exit 2; }
 	@$(PYTHON) $(SCRIPTS)/generic_docker_install.py --profile "$(PROFILE)" --candidate "$(CANDIDATE)" --sandbox-home "$(SANDBOX_HOME)"
+
+# The Linux evidence the Docker qualification workflow uploads, and the same run on any machine: every step is one of
+# the operator targets above, in a new directory, so an installed authority (~/.empirica-plugin) is never read or
+# written. The first refusal stops the run; its one JSON line (the reason) is kept in DIR like every other output.
+GENERIC_DOCKER_PROFILES := docker-isolated-v1 docker-networked-v1
+.PHONY: generic-docker-evidence
+generic-docker-evidence: ## SCRATCH QUALIFICATION: qualify both profiles (IMAGE=, default alpine:3, already local; DOCKER= the absolute CLI) into a new DIR= (created mode 0700; canonical, under the home on Colima), install them into DIR/sandbox, then run empirica-preflight per profile with EMPIRICA_HOME and EMPIRICA_SANDBOX_HOME in DIR; keeps every output there; stops at the first refusal
+	@test -n "$(DIR)" -a -n "$(DOCKER)" || { echo 'DIR and DOCKER are required' >&2; exit 2; }
+	@test ! -e "$(DIR)" || { echo 'DIR must not exist yet: it is created, private, for this run only' >&2; exit 2; }
+	@mkdir -m 700 "$(DIR)" && mkdir -m 700 "$(DIR)/private" "$(DIR)/home"
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> qualify %s$(RESET)\n' "$$p"; \
+		$(MAKE) --no-print-directory generic-docker-qualify-candidate PROFILE=$$p IMAGE="$(or $(IMAGE),alpine:3)" \
+			DOCKER="$(DOCKER)" OUT="$(DIR)/private/$$p.json" WORK="$(DIR)/work-$$p" | tee "$(DIR)/qualify-$$p.json"; done
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> install %s$(RESET)\n' "$$p"; \
+		$(MAKE) --no-print-directory generic-docker-install-candidate PROFILE=$$p CANDIDATE="$(DIR)/private/$$p.json" \
+			SANDBOX_HOME="$(DIR)/sandbox" | tee "$(DIR)/install-$$p.json"; done
+	@for p in $(GENERIC_DOCKER_PROFILES); do printf '$(BOLD)==> preflight requiring %s$(RESET)\n' "$$p"; \
+		EMPIRICA_HOME="$(DIR)/home" EMPIRICA_SANDBOX_HOME="$(DIR)/sandbox" EMPIRICA_SPIKE_PROFILE=$$p \
+			$(MAKE) --no-print-directory empirica-preflight ARGS=--json | tee "$(DIR)/preflight-$$p.json"; done
+	@printf '$(BOLD)Both profiles qualified, installed and resolved by the preflight; evidence in %s$(RESET)\n' "$(DIR)"
 
 empirica-generic-harness-check: ## Test the production-composed generic Docker coordinator without Docker
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica:$(PLUGINS_DIR)/empirica/tests $(PYTHON) $(EMPIRICA_GENERIC_HARNESS_TESTS)
@@ -689,9 +773,13 @@ claude-subagent-models: ## Report requested vs served Claude subagent models: ma
 adr-list: ## List all ADRs with their status
 	@if command -v adrs >/dev/null 2>&1; then adrs --ng list; else ls -1 $(ADR_DIR)/*.md; fi
 
-.PHONY: doctor
-doctor: ## empirica preflight: report baseline host capability without inference
-	@PYTHONPATH=plugins/empirica $(PYTHON) -c 'from adapters.claude.preflight import main; raise SystemExit(main())' $(ARGS)
+.PHONY: empirica-preflight-check
+empirica-preflight-check: ## Test the empirica-preflight script hermetically: record, gate, spike phases, journals, project, auditor (no Docker)
+	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(PLUGINS_DIR)/empirica/tests/test_preflight_skill.py
+
+.PHONY: empirica-preflight
+empirica-preflight: ## Check that this machine can run Empirica, spikes included, on the python3 hooks use (PI_HOST=1 for Pi; writes only its record)
+	@PATH='$(HOST_PATH)' python3 $(PLUGINS_DIR)/empirica/skills/empirica-preflight/scripts/preflight.py --host $(if $(PI_HOST),pi,claude) $(ARGS)
 
 # Dogfooding (see docs/packages.md "Scope and Deduplication" in pi): the committed .pi/settings.json
 # adds this checkout as a project-local package and applies autoload:false DELTAs that exclude the
@@ -703,11 +791,13 @@ doctor: ## empirica preflight: report baseline host capability without inference
 CLAUDE ?= claude
 # Dev sessions run `make` themselves. Command-line make variables (ARGS=...) are exported to children,
 # so without this an author's `make check-static` inherits the launcher's ARGS and fails.
-DEV_CHILD_ENV := env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u ARGS
+# A launched host gets the user's PATH (HOST_PATH), not the dev venv's: its hooks, bridges and MCP servers run on the host
+# python3, as they do for users (ADR-0074).
+DEV_CHILD_ENV := env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u ARGS PATH="$(HOST_PATH)"
 .PHONY: claude-dev
 claude-dev: ## Run interactive Claude from this checkout: CLAUDE=/path/to/claude [ARGS="--debug-file ..."]
 	@command -v "$(CLAUDE)" >/dev/null 2>&1 || { printf 'claude-dev: executable not found (set CLAUDE=/path/to/claude)\n' >&2; exit 2; }
-	@$(DEV_CHILD_ENV) $(CLAUDE) --plugin-dir "$(CURDIR)/plugins/empirica" --plugin-dir "$(CURDIR)/plugins/methodologist" $(ARGS)
+	@$(DEV_CHILD_ENV) "$(CLAUDE)" --plugin-dir "$(CURDIR)/plugins/empirica" --plugin-dir "$(CURDIR)/plugins/methodologist" $(ARGS)
 
 PI ?= pi
 .PHONY: pi-dev
@@ -715,7 +805,7 @@ pi-dev: node_modules ## Run Pi with this checkout override: PI=/path/to/pi [ARGS
 	@command -v $(PI) >/dev/null 2>&1 || { printf 'pi-dev: `$(PI)` not found on PATH (set PI=/path/to/pi)\n' >&2; exit 2; }
 	@test -f .pi/settings.json || { printf 'pi-dev: .pi/settings.json is missing (it is committed; restore it)\n' >&2; exit 2; }
 	@printf '$(BOLD)==> dev pi$(RESET) siffran from %s (project override); answer YES if pi asks to trust this folder\n' "$(CURDIR)"
-	@$(DEV_CHILD_ENV) $(PI) $(ARGS)
+	@$(DEV_CHILD_ENV) "$(PI)" $(ARGS)
 
 # Canary: dogfood a pushed PR branch inside a REAL project, not inside siffran. Installs the branch
 # as a project-local package there (project wins over the global install; identity is the repo URL,
@@ -777,7 +867,7 @@ verify: ## The one hermetic gate: the installs (node_modules, dev-install, ui-in
 .PHONY: release-check
 release-check: check empirica-core-integration empirica-governance-check empirica-host-integration empirica-subagents-matrix empirica-pi-api-typecheck ## Deliberate pre-release gate: fast checks, integration diagnostics, the reviewed pi-subagents and Pi API matrices
 	@printf '\n$(BOLD)Automated release checks passed.$(RESET) They are not release evidence on their own; the rest is yours:\n'
-	@printf '  1. native qualification in each supported host (make native-qualification prints the operator procedure)\n'
+	@printf '  1. native qualification in each supported host: the release smoke, plus the sections the diff triggers (make native-qualification prints the operator procedure)\n'
 	@printf '  2. Docker qualification and install of each profile at this implementation digest (generic-docker-qualify-candidate, then generic-docker-install-candidate)\n'
 	@printf '  3. the live cells of contracts/empirica-docker-spike/v1/support-contract.json, observed by the operator\n'
 	@printf '  4. confirm the version bump is in plugin.json (make status)\n'
@@ -868,7 +958,7 @@ ui-shots: ## About ten deterministic PNGs of the demo (fixed clock, no motion, b
 ui-build: ui-vendor ui-css ui-contrast check-ui ui-browser ## Rebuild everything the UI ships, then check it (needs the toolchain and Chrome)
 
 .PHONY: readme-image
-readme-image: ## Write README's picture of the Universe: doc/images/universe-{dark,light}.png, the generated demo store (300 runs, --clean: no unread run or unnamed project) as of a fixed instant in UTC, no motion, 1600x1000 at DPR 1.5 (ui-shots' machinery; the same inputs give the same bytes; needs Chrome)
+readme-image: ## Write README's pictures: doc/images/{universe,mission-control,run}-{dark,light}.png (the Universe; Mission control; a run waiting on a human open in its sheet), the generated demo store (300 runs, --clean: no unread run or unnamed project) as of a fixed instant in UTC, no motion, 1600x1000 at DPR 1.5 (ui-shots' machinery; the same inputs give the same bytes; needs Chrome)
 	cd $(EMPIRICA_UI) && MODE=readme OUT="$(CURDIR)/doc/images" node tests/browser.journeys.mjs
 
 .PHONY: ui-dev ui-look

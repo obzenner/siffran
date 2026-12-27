@@ -5,7 +5,7 @@ runtime. Its adapter observes which package and exact version that is and record
 ``invocation.host_runtime``. This module is the application's check that the recorded facts satisfy
 the profile; the request schema has already fixed their shape. The shared bridge applies the check
 where the exact profile is bound (``adapters/bridge.py``, before any run exists), so every host entry
-point — Pi over stdio, the Claude and Codex hooks in-process — refuses the same requests. The core reads only
+point — Pi over stdio, the Claude hooks in-process — refuses the same requests. The core reads only
 ``subagents.package``, ``version`` and ``reviewed``, for the run view (``projection._unreviewed_runtime``); it decides no
 admission. The object is persisted beside the invocation.
 

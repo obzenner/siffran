@@ -8,7 +8,7 @@ argument-hint: "[--auto] <goal>"
 
 # Empirica — empirical convergence
 
-Never edit operational state under `~/.empirica-plugin/` or knowledge under `refs/empirica/*` directly, and never create Empirica state under `.claude/`, `.codex/`, or `.pi/`.
+Never edit operational state under `~/.empirica-plugin/` or knowledge under `refs/empirica/*` directly, and never create Empirica state under `.claude/` or `.pi/`.
 
 ## 1. Non-negotiables
 
@@ -25,7 +25,7 @@ Discard refuted claims or replace them with narrower ones; never preserve a pref
 
 Evidence leaves, attribution, child events, and audit verdicts are trusted host ingress; submit only the author actions the host exposes. Do delegated work through Empirica's children: work by an external agent CLI is neither budgeted nor attributed to a producer.
 
-Stop before investigation and report the exact unsupported capability when a public tool or the auditor launch is absent, when the start refuses the host, or when the host is unknown; never borrow another host's capabilities, imitate a missing operation in prose, or write runtime artifacts by hand. [references/host-capabilities.md](references/host-capabilities.md) helps diagnose a capability failure.
+Stop before investigation and report the exact unsupported capability when a public tool or the auditor launch is absent, when the start refuses the host, or when the host is unknown; never borrow another host's capabilities, imitate a missing operation in prose, or write runtime artifacts by hand. [references/host-capabilities.md](references/host-capabilities.md) helps diagnose a capability failure. When `/empirica` refuses to start because this machine is not ready, tell the user to run the `empirica-preflight` skill; it names each failed check and its fix.
 
 ## 2. The loop
 

@@ -10,8 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-import jsonschema
-
+from core import json_schema
 from core.evaluation import SPAWN_BUDGET
 from core.run import OperationalState
 from core.governance import invariant
@@ -19,9 +18,7 @@ from . import protocol as _proto
 
 _PROTOCOL = _proto.protocol_id()
 _STATE_SCHEMA_ID = _proto.state_schema_id()
-_AUDIT_DOSSIER = jsonschema.Draft202012Validator(
-    {"$ref": "#/$defs/argumentView", "$defs": _proto.response_schema()["$defs"]},
-    registry=_proto.schema_registry())
+_AUDIT_DOSSIER = _proto.schema_validator("response", "argumentView")
 
 
 def _thaw(value: Any) -> Any:
@@ -160,7 +157,7 @@ def classify_and_decode(raw: Any) -> Classification:
         return Classification("current_corrupt")
     try:
         _proto.schema_validator("state").validate(raw)
-    except jsonschema.ValidationError:
+    except json_schema.ValidationError:
         return Classification("current_corrupt")
     if not _procedural_ok(raw):
         return Classification("current_corrupt")

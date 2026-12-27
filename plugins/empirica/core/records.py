@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Union
 
 T = TypeVar("T")
 
@@ -83,7 +83,7 @@ class Present(Generic[T]):
 
 # The three possible outcomes of a read. Absent and Corrupt are separated so callers can fail
 # closed on corruption while treating absence as an ordinary empty state (ADR-31).
-Read = Present[T] | Absent | Corrupt
+Read = Union[Present[T], Absent, Corrupt]  # typing.Union: a runtime ``|`` of these needs Python 3.10
 
 
 @dataclass(frozen=True)

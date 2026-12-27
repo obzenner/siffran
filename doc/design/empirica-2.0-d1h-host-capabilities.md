@@ -1,5 +1,8 @@
 # Empirica 2.0 D1-H host capability matrix
 
+> **Note (2026-12-27):** Codex was removed from both plugins in Empirica 8.0.0 (ADR-0069 amendment). The Codex rows,
+> text and sources below, including `plugins/empirica/adapters/codex/`, are historical and no longer exist.
+
 **Status:** Parent-frozen support decision for implementation and conformance.
 
 **Host versions examined:** Claude Code 2.1.278; Codex CLI 0.146.0; Pi 0.84.1;

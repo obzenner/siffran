@@ -3,10 +3,18 @@
 Record every row as `PASS`, `FAIL`, `BLOCKED` or `NOT_REACHED` with an evidence pointer. A turn end is decided by control mode and run state, the same on every host (ADR-0068; the D2 rows below): a deliberative run pauses, an auto run is asked to continue. The human is asked for evidence inside
 `report_convergence`; Pi presents in-process.
 
+**Which rows a qualification needs.** Every release, on each supported host, the **release smoke**: section A in
+one run (its optional row and `restore_after_compaction` excepted), `ev_url_confirm` from section B, and section E.
+Sections B (its other rows), D, D2 and D3 are **change-triggered**: a release needs them only when its diff
+touches the paths their heading names, or changes a host's supported version range in
+`contracts/empirica/v2/host-profiles.json` (D2). Name the triggered sections, or say none was triggered, in the
+result. Section C is never run live.
+
 ## A. Primary Empirica scenario (one run, in order)
 
 | Row ID | When | Human/author action | Expected observation | Evidence |
 |---|---|---|---|---|
+| `machine_ready` | Before launch | Operator runs `make empirica-preflight` with the run's environment. | Every line is `PASS`, `WARN` or `SKIP`; the run's spike profile is `PASS`. At launch the start is not refused as not ready. | Preflight output, the start's hook log |
 | `settings_env_and_entrypoint` | Before activation | Inspect the retained Claude hook/MCP log, or Pi host context. | Claude settings `env` reaches hooks and MCP; the recorded entrypoint is `cli`. Pi records `ctx.mode=tui\|rpc` with `interactive=true`. | Hook log or host context |
 | `activation_verbatim_goal` | Start | Human invokes Claude `/empirica:empirica <goal>` or Pi `/empirica <goal>`. | User-command expansion, exact verbatim goal, trusted invocation provenance, and fresh run binding. A model-invoked skill/read or ordinary pasted chat does not activate. | RunView and transcript |
 | `configuration_pending` | After route and graph | Route, propose the graph from supplied context, then in the same turn submit `configure_run` with budgets `8/0/1` so the host opens the configuration dialog. Human CANCELS that first dialog. | Human review shows goal read-only and configuration edits only; graph and reviewer fields are absent; the cancellation records a dismissal (presentation count visible), the run stays pending and non-terminal with zero investigation usage, and nothing is approved. | Pending RunView and dialog |
@@ -18,13 +26,16 @@ Record every row as `PASS`, `FAIL`, `BLOCKED` or `NOT_REACHED` with an evidence 
 | `spike` | After the model switch returns to A | Record one deterministic spike. | Command, input bindings, exit status, result, and lossless obligations are retained; nothing is invented. | RunView and evidence |
 | `served_reviewer_and_producers_distinct` | When audit is owed | Request one canonical auditor through the host profile. | Package path/scope is canonical; the verdict-bearing served model is observed separately from requested configuration; independence classification follows the [audit guide](../../../../plugins/empirica/skills/empirica/references/audit.md#independence-reporting). | Child transcript and RunView |
 | `audit_stales_after_graph_change` | Optional, after a passing audit | Amend the graph, then re-evaluate. | Prior audit coverage becomes stale while configuration approval remains current; a fresh bound audit is required. | RunView before/after |
-| `restore_after_compaction` | After a current passing audit, before completion | Human triggers host compaction (`/compact`). | The restored run has the same status, obligations, usage, and audit coverage; blocked actions remain blocked; no progress is fabricated. | RunView before/after compaction |
+| `restore_after_compaction` | Change-triggered as D2. After a current passing audit, before completion | Human triggers host compaction (`/compact`). On Claude any turn end converges a satisfied run, so the author runs a long command after the audit and the human presses Esc while it runs, then compacts. | The restored run has the same status, obligations, usage, and audit coverage; blocked actions remain blocked; no progress is fabricated. | RunView before/after compaction |
 | `snapshot_completion` | After restore | Call the guarded completion path. | Exact `Allow(converged=true)` and matching durable terminal state. The terminal RunView keeps Required/Observed/Missing and offers only `run.inspect` guidance, no mutation actions. Prose, child pass alone, or `Allow(converged=false)` is not convergence. | Decision and terminal RunView |
 | `observer_ui_live` | Throughout, at every checkpoint above | Operator keeps the observer UI open on the run's store (started before launch). At each checkpoint, they compare it with the RunView and keep a screenshot. The comparison is semantic, not word-for-word: the UI words states in plain language, and an `unobserved` surface reads as an ordinary question to the human. | The project and run appear. Configuration goes from pending to approved with the human's limits. Claims and records show their verification status (verbatim, waiting, confirmed, rejected). The run reads as waiting for a confirmation only while a real batch is pending, never when stopped or spent. The audit and its independence show. The terminal state and reason match exactly. Navigation always offers a way back, and there are no page errors. Any disagreement with the RunView is FAIL. | Screenshots, the server log and the RunView at each checkpoint |
 | `installed_transport_latency` | Throughout | Operator records the slowest Empirica tool/hook round trip from the retained log. | No host transport timeout, retry, or dropped tool result occurred. | Debug/host log timings |
-| `context_economy` | Throughout the primary run | Operator reviews every Empirica tool result and host warning in the retained transcript/log, then extracts the ordered Empirica tool results into a newline-delimited JSON slice and runs `make empirica-context-economy-report FILE=<slice>`. | No request for the removed full public-contract projection occurs (that GetContract target is refused as `invalid_request`) and no host "Large MCP response" warning fires. The measured object is each Empirica tool's rendered model-visible **text** (host `content` text), counted as-is in Unicode code points without JSON-decoding it, over the primary run from activation to terminal; other tools are excluded. Record maximum single/total characters and the text-only normalized envelope bytes separately. Claude/Codex MCP RunView results contain no duplicate `structuredContent`; Pi JSON remains host-internal `details`. Every author step was completed from tool input schemas and the rendered status/reasons/obligations/next calls. | Transcript/host log sizes and `empirica-context-economy-report` output |
+| `context_economy` | Throughout the primary run | Operator reviews every Empirica tool result and host warning in the retained transcript/log, then extracts the ordered Empirica tool results into a newline-delimited JSON slice and runs `make empirica-context-economy-report FILE=<slice>`. | No request for the removed full public-contract projection occurs (that GetContract target is refused as `invalid_request`) and no host "Large MCP response" warning fires. The measured object is each Empirica tool's rendered model-visible **text** (host `content` text), counted as-is in Unicode code points without JSON-decoding it, over the primary run from activation to terminal; other tools are excluded. Record maximum single/total characters and the text-only normalized envelope bytes separately. Claude MCP RunView results contain no duplicate `structuredContent`; Pi JSON remains host-internal `details`. Every author step was completed from tool input schemas and the rendered status/reasons/obligations/next calls. | Transcript/host log sizes and `empirica-context-economy-report` output |
 
 ## B. ADR-0067 evidence rows (each keeps its transcript, dialog and RunView)
+
+Triggered by `core/confirmation.py`, `core/hitl.py`, `adapters/confirmation.py`, `adapters/pi/src/evidence-ui.ts`,
+or the Claude elicitation in `adapters/claude/`. `ev_url_confirm` runs in every release smoke.
 
 | Row ID | Setup and operator steps | Evidence to keep |
 |---|---|---|
@@ -35,7 +46,7 @@ Record every row as `PASS`, `FAIL`, `BLOCKED` or `NOT_REACHED` with an evidence 
 | `ev_reject_with_note` | Present a URL record and reject it with a note. | The obligation row with the fenced note and `claim.research_missing`; partial evidence retained. |
 | `ev_needs_decision_only` | In a deliberative run, a graph whose only open claim is a `needs-decision`; answer it in the batch, then complete the required audit. | The decision answer; `human_owned` only after the observed auditor identity; audit transcript; v3 receipt. |
 | `ev_audit_fails_after_approval` | Approve evidence, then observe a real audit failure only if it occurs naturally. Otherwise `NOT_REACHED`. | The answer stands and `audit.failed` shows; no invented failure; no receipt. |
-| `ev_route_unavailable` | A fresh delegated, non-interactive or no-form run (or Codex); provide no dialog. | A delegated, non-interactive or Codex run says `route: unavailable` at once. An interactive Claude run whose client has no form says `route: unobserved` until its first `report_convergence`, then `route: unavailable`, `prompt_error: unavailable`; nobody asked, only `residual.accept` remains. |
+| `ev_route_unavailable` | A fresh delegated, non-interactive or no-form run; provide no dialog. | A delegated or non-interactive run says `route: unavailable` at once. An interactive Claude run whose client has no form says `route: unobserved` until its first `report_convergence`, then `route: unavailable`, `prompt_error: unavailable`; nobody asked, only `residual.accept` remains. |
 | `ev_over_64_items` | Create more than 64 pending items in a fresh run and present. | RunView and dialog: the first 64 only; the rest after a change. |
 | `ev_missing_or_stale_spike` | URL evidence plus a missing or stale spike on one claim; report. | `claim.spike_missing` or `claim.spike_stale` leads; no pause; transcript and RunView. |
 | `ev_long_quote` | A URL citation with a long verbatim quote; present and read the whole text. | The dialog shows the whole quote, untruncated. |
@@ -63,6 +74,9 @@ Record every row as `PASS`, `FAIL`, `BLOCKED` or `NOT_REACHED` with an evidence 
 
 ## D. Required refusal checks (each in a separate fresh run)
 
+Triggered by `adapters/claude/run_start.py`, `adapters/invocation.py`, `application/governance.py`, or a host's start
+path (`adapters/pi/src/index.ts`).
+
 | Row ID | Human/operator action | Expected observation | Evidence |
 |---|---|---|---|
 | `empty_goal_refusal` | Invoke without a goal and, where the host permits it, with whitespace-only goal input. | Visible structural `Block` and no run/handle creation. | Host output and run census |
@@ -71,9 +85,11 @@ Record every row as `PASS`, `FAIL`, `BLOCKED` or `NOT_REACHED` with an evidence 
 | `cancellation_and_timeout_nonterminal` | Human cancels the first configuration dialog; at the next presentation lets it expire. Launch this run with a short `EMPIRICA_GOVERNANCE_TIMEOUT_SECONDS` (for example `60`) prepared by the operator. | Each settles as dismissal, not rejection: the run stays active and non-terminal, configuration is not approved, investigation remains blocked, and the presentation count is visible. End with an honest stop. | Dialog transcript and RunView |
 | `mixed_producers_block` | Human switches the main model after research so the spike is served by a second model, then the author requests the audit and the guarded completion. | The audit may launch and complete, but the verdict is classified `mixed` and completion is refused with `audit.producers_mixed`; never `Allow(converged=true)`. End with an honest stop. | RunView independence/blockers and decision |
 | `reviewer_preflight_refusal` | Pi required; Claude optional. Author runs on the model the host would choose as reviewer (Pi: the effective `subagents.defaultModel`), records evidence, then requests the audit. | Refused before launch as same identity class or unavailable; no child is reserved and audit usage is unchanged. End with an honest stop. | RunView and host denial |
-| `codex_negative` | Optional: invoke `$empirica <goal>` in Codex. | Visible unsupported/refusal result; no convergence claim. | Codex transcript |
 
 ## D2. Host-boundary rows (ADR-0068; each in a separate fresh run, only the host behaviour the unit tests cannot produce)
+
+Triggered by a host adapter (`adapters/claude/`, `adapters/pi/`, `hooks/`) or a change to a host's supported version
+range.
 
 These are the live-only scenarios of `contracts/empirica/v2/host-boundaries.json`. Each names the scenario ids it
 settles. The deterministic half of every one is a named test; here the operator records what the real host did.
@@ -101,6 +117,8 @@ settles. The deterministic half of every one is a named test; here the operator 
 
 ## D3. Auto-mode human steps (ADR-0063; interactive auto, each in a fresh run unless a row says otherwise)
 
+Triggered by `core/governance.py` or `application/governance.py`.
+
 Auto asks the human once, for the first approval, and nowhere else. These rows record that on the real host; the
 deterministic half is `tests/test_governance.py` and `tests/v2/test_terminal_consent.py` (`EHB-TERM-04`). Run them in
 interactive auto (`--auto` from an interactive session); the delegated and non-interactive refusals are rows
@@ -117,5 +135,4 @@ interactive auto (`--auto` from an interactive session); the delegated and non-i
 
 After Empirica is terminal, use the host's Methodologist entry (see the host reference), choose a named methodology as the
 human, and verify the six-phase plan comes from this checkout. Where MCP selection is exposed, retain one normal
-`methodologist_select` result. On Codex use `$think` or the implicit native simple mode. Codex Empirica establishes only
-its expected fail-closed refusal, never convergence. Large-scope viewport accessibility is an optional separate run.
+`methodologist_select` result. Large-scope viewport accessibility is an optional separate run.

@@ -1,5 +1,8 @@
 # Empirica 2.0 D11 — host-driver conformance and supported live promotion
 
+> **Note (2026-12-27):** Codex was removed from both plugins in Empirica 8.0.0 (ADR-0069 amendment). The Codex rows,
+> text and sources below, including `plugins/empirica/adapters/codex/`, are historical and no longer exist.
+
 Status: Claude async and Pi foreground profiles promoted; Codex observational and unsupported
 
 ## Decision

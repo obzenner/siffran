@@ -21,6 +21,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { isTerminalBatch, type Dispatch, type EvaluateIntent, type HostFailure, type InvocationProvenance, type Request, type Response, type RunSelector } from "./contract.ts";
 import { assertResponse } from "./guard.ts";
+import { READINESS_ADVICE, scriptReadinessGate, type ReadinessGate } from "./readiness-gate.ts";
 import type { RetrievalKind } from "./audit-retrieval.ts";
 import { canPresent, confirmEvidence, sessionLocator, evidenceConfirmationWait, evidenceHostFailure, observeSurface } from "./evidence-ui.ts";
 import { govern, governanceTimeout, piGovernanceContext, refreshGovernance, settlementNotice } from "./governance-ui.ts";
@@ -293,6 +294,8 @@ export interface EmpiricaPiDeps {
   resolveAuditContract?: AuditContractResolver;
   /** File-system reads for owner resolution (default: the real file system). */
   ownerIo?: OwnerIo;
+  /** Machine readiness before a run is created (default: the empirica-preflight skill's script, ADR-0075). */
+  readiness?: ReadinessGate;
   /** Pi's own version as the host reports it (default: ``VERSION`` exported by ``@earendil-works/pi-coding-agent``); anything unreadable is refused. */
   hostVersion?: () => unknown | Promise<unknown>;
   /** Environment consulted for the pi-subagents child-process flag (default: ``process.env``). */
@@ -396,6 +399,7 @@ const GRAPH_RECOVERY_LINE = "The claim graph is not in this view; read it with e
  */
 export function createEmpiricaExtension(deps: EmpiricaPiDeps) {
   const skillsDir = deps.skillsDir ?? DEFAULT_SKILLS_DIR;
+  const readiness = deps.readiness ?? scriptReadinessGate(skillsDir);
   const selectorOf = deps.deriveSelector ?? defaultSelectorProvider();
   const gatedTools = new Set(deps.gatedTools ?? [REPORT_CONVERGENCE_TOOL]);
   const startOptions = deps.startRunOptions ?? {};
@@ -885,6 +889,21 @@ export function createEmpiricaExtension(deps: EmpiricaPiDeps) {
         } catch (error) {
           say(ctx, diagnostics, `/empirica not started: ${describe(error)}`, "error");
           return;
+        }
+        // The machine must be able to finish a run, spikes included, before one is created (ADR-0075). A start the core
+        // refuses anyway (no goal) keeps the core's own reason.
+        if (goal.trim()) {
+          const ready = await readiness(ctx.cwd);
+          if (ready.refusal !== null) {
+            say(ctx, diagnostics, `/empirica not started: ${ready.refusal}`, "error");
+            return;
+          }
+          if (ready.warnings.length) {
+            // A warning never fails the command: without a UI it is written as information.
+            const shown = ctx.hasUI === false || ctx.mode === "print" || ctx.mode === "json";
+            const notice = `Empirica readiness warnings: ${ready.warnings.join("; ")}. ${READINESS_ADVICE}`;
+            say(ctx, diagnostics, shown ? `warning: ${notice}` : notice, shown ? "info" : "warning");
+          }
         }
         try {
           // Render the canonical installed skill before creating a run. If the

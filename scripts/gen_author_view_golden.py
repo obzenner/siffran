@@ -154,7 +154,7 @@ def _synthetic_results() -> list[tuple[str, object]]:
     # An audit is owed: each host's view shows its own exact auditor launch (a host with none keeps the protocol surface).
     owed_meta = contract["reasons"]["audit.required"]
     audit_owed = {}
-    for host in ("claude-code", "pi", "codex-cli"):
+    for host in ("claude-code", "pi"):
         view = copy.deepcopy(pending)
         view["run"]["host"]["profile_id"] = host_profile_id(host)
         view["run"]["children"] = []

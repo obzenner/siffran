@@ -5,7 +5,7 @@
 // `poll_ms` (not while the tab is hidden, and later after a failed answer); when it changed, what is on screen is read again
 // where it stands. A run's sheet is asked for when it is opened, and its request state lives in app/sheets.js.
 import "../elements/index.js";
-import { clip, clock, esc, has, morph, plain, stateOf, t } from "../elements/core/element.js";
+import { clip, clock, esc, has, joined, morph, plain, stateOf, t } from "../elements/core/element.js";
 import enums from "../enums.json" with { type: "json" };
 import { Keys } from "./keys.js";
 import { Walk } from "./list.js";
@@ -48,7 +48,8 @@ const go = (filters) => placeHref({ ...work(place, filters), since: null });
 document.title = t("page.title");
 // the brand: the favicon's own file (the page's icon link, its one source), then the word
 $("bar").innerHTML = `<div class="flex flex-wrap items-center gap-x-m gap-y-xs">
-  <a class="flex items-baseline gap-xs" href="${placeHref({ ...parse(new URLSearchParams(), DEFAULTS) })}" data-home title="${t("app.readonly")}"><img class="size-m self-center" src="${esc(document.querySelector('link[rel="icon"]')?.href)}" alt=""><span class="text-s font-medium">${t("app.brand")}</span></a>
+  <a class="flex items-baseline gap-xs" href="${placeHref({ ...parse(new URLSearchParams(), DEFAULTS) })}" data-home><img class="size-m self-center" src="${esc(document.querySelector('link[rel="icon"]')?.href)}" alt=""><span class="text-s font-medium">${t("app.brand")}</span></a>
+  <span class="badge" data-variant="outline" title="${t("app.readonly")}" data-readonly>${t("app.readonly.badge")}</span>
   <nav class="flex items-center gap-3xs rounded-m border border-border p-3xs text-xs" aria-label="${t("switch.label")}" id="switch"></nav>
   <input id="search" type="search" class="input max-w-prose flex-1" autocomplete="off" placeholder="${t("search.placeholder")}" aria-label="${t("search.label")}" data-size="sm">
   <span id="status" class="ml-auto text-xs text-muted-foreground" aria-live="polite"></span>
@@ -81,7 +82,9 @@ const windowQuery = () => (place.view === "work" ? query(place) : {});
 const asked = () => windowOf(place, now());
 
 async function loadSummary() {
-  const r = await client.summary(asked());
+  const since = asked();
+  const r = await client.summary(since);
+  if (since !== asked()) return false;  // the answer for a window the place has left since it was asked
   status = r.status === "changed" || r.status === "same" ? null : r.status;
   if (r.status === "changed" || r.status === "same") {
     const changed = r.status === "changed" || summary === null || summary.token !== r.summary.token;
@@ -136,14 +139,14 @@ const sheets = new Sheets({ client, retries: catalogue.retries, base: catalogue.
   hidden: () => document.hidden, onChange: () => paintSheet() });
 const NOTICE = { missing: "detail.missing", offline: "detail.offline", error: "detail.error", invalid: "detail.invalid" };
 
-const rowCtx = () => ({ href: (id) => linkTo({ run: id, claim: null }), now: now(), open: place.run, here: here });
+const rowCtx = () => ({ href: (id) => linkTo({ run: id, claim: null }), now: now(), open: place.run, here: here, inProject: place.view === "work" && !place.q && Boolean(place.filters.project) });
 let here = null;  // the row the keyboard is on
 
 /** The filters in force as chips, each a link that removes it. */
 function chips() {
-  if (place.q) return [{ label: t("work.search", { q: place.q }), href: placeHref({ ...place, q: "", run: null }) }];
-  return [...Object.entries(place.filters).map(([name, value]) => ({ label: t("work.filter", { name: t(`filter.${name}`), value: filterWord(name, value) }), href: placeHref({ ...place, filters: Object.fromEntries(Object.entries(place.filters).filter(([k]) => k !== name)), run: null }) })),
-    ...(place.since !== null ? [{ label: t("work.since", { when: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(place.since * 1000)) }), href: placeHref({ ...place, since: null, run: null }) }] : [])];
+  if (place.q) return [{ label: plain("work.search", { q: place.q }), href: placeHref({ ...place, q: "", run: null, claim: null, decision: null }) }];
+  return [...Object.entries(place.filters).map(([name, value]) => ({ label: plain("work.filter", { name: plain(`filter.${name}`), value: filterWord(name, value) }), href: placeHref({ ...place, filters: Object.fromEntries(Object.entries(place.filters).filter(([k]) => k !== name)), run: null, claim: null, decision: null }) })),
+    ...(place.since !== null ? [{ label: plain("work.since", { when: new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(place.since * 1000)) }), href: placeHref({ ...place, since: null, run: null, claim: null, decision: null }) }] : [])];
 }
 /** A filter's value as the person reads it: the contract's word for it, or the value itself when the catalogue has none. */
 const filterWord = (name, value) => {
@@ -175,7 +178,7 @@ function paintMain() {
   $("rail").data = summary ? { summary, place, go } : null;
   const c = summary?.coverage;
   const unread = c ? c.unreadable + c.partial : 0;
-  $("status").textContent = [status ? t(`app.status.${status}`) : "", unread ? t("coverage.unread", { total: unread }) : "", client.checked === null ? "" : t("app.checked", { at: clock(client.checked) })].filter(Boolean).join(" · ");
+  $("status").textContent = joined(status ? t(`app.status.${status}`) : "", unread ? t("coverage.unread", { total: unread }) : "", client.checked === null ? "" : t("app.checked", { at: clock(client.checked) }));
 }
 
 let paintedSheet = "";
@@ -192,7 +195,16 @@ function paintSheet() {
   if (place.view === "universe") paintMain();
   const { row, attempts } = s.sheet;
   const project = summary?.projects.find((p) => p.id === row.project) ?? null;
-  $("sheet").data = { row, project, detail: s.sheet, attempts, notice, claim: place.claim, decision: place.decision, now: now(), href: (changes) => linkTo(changes) };
+  try {
+    $("sheet").data = { row, project, detail: s.sheet, attempts, notice, claim: place.claim, decision: place.decision, now: now(), href: (changes) => linkTo(changes) };
+  } catch (e) {
+    // a bug in drawing this sheet (it is drawn when its answer arrives, outside tick's catch): say so, with Retry
+    console.error(e);
+    status = "page";
+    $("sheet").data = { pending: true, notice: "app.status.page" };
+    paintMain();
+    return;
+  }
   document.title = plain("page.title.run", { goal: clip(row.goal ?? "", 60) });
   if (place.decision) $("sheet").querySelector("[data-decision-match]")?.scrollIntoView({ block: "center" });
 }
@@ -235,7 +247,7 @@ document.addEventListener("click", (e) => {
     navigate(parse(new URLSearchParams(summaryEl.dataset.href.slice(1)), DEFAULTS), { push: true });
     return;
   }
-  if (e.target.closest("[data-close]")) { navigate({ ...place, run: null, claim: null }); $("main").querySelector("a[data-run]")?.focus(); return; }
+  if (e.target.closest("[data-close]")) { navigate(move(place, { run: null, claim: null })); $("main").querySelector("a[data-run]")?.focus(); return; }
   if (e.target.closest("[data-retry]")) { sheets.retry(place.run); return; }
   if (e.target.closest("[data-retry-list]")) { ensureWalk(true); return; }
   if (e.target.closest("#words")) { navigate({ ...place, words: !place.words }); return; }
@@ -295,7 +307,7 @@ async function tick() {
     const changed = await loadSummary();
     paintMain();
     if (changed) {
-      if (place.view === "inbox") loadGroups(); else if (place.view === "work" && walk) { walk.dispose(); walkKey = ""; ensureWalk(); }
+      if (place.view === "inbox") loadGroups(); else if (place.view === "work" && walk) ensureWalk(true);  // read again as far as it had got (list.js)
       else if (place.view === "universe") { goals = { project: null, map: goals.map }; loadGoals(); }
       if (place.run) sheets.refresh(place.run);
     }

@@ -99,6 +99,9 @@ export function packCircles(radii, gap, g) {
       offer({ x: o.x + d * Math.cos(a), y: o.y + d * Math.sin(a) });
     }
     for (let i = 0; i < out.length && more(); i++) for (let j = i + 1; j < out.length && more(); j++) for (const p of touching(out[i], out[j], r, gap)) offer(p);
+    // The loop budget ran out before any free place was offered (a store of many projects): the place just past the
+    // rightmost circle on the x axis, free of every earlier one by construction and a function of them alone (append-only).
+    if (best === null) best = { x: Math.max(...out.map((o) => o.x + o.r)) + gap + r, y: 0 };
     out.push({ ...best, r });
   }
   return out;

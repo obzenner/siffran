@@ -6,7 +6,31 @@ Which hosts and versions Empirica supports, how Pi admits its audit runtime, and
 
 Operator-side governance facts (the review document, decision timeout, reviewer configuration) are in [governance-operations.md](governance-operations.md).
 
-Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a Pi outside it, or one whose version cannot be read, is refused with `host.version_unsupported` and nothing starts); Claude Code's range (`>=2.1.278,<2.2.0`) is the documented supported range and is not checked (hook payloads carry no version), so Claude is admitted by observed capability; the pi-subagents range is enforced at runtime.
+Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a Pi outside it, or one whose version cannot be read, is refused with `host.version_unsupported` and nothing starts); Claude Code's range (`>=2.1.278,<2.2.0`) is checked by the readiness gate below where `claude` resolves (hook payloads carry no version, so an unreadable version is a warning and Claude is otherwise admitted by observed capability); the pi-subagents range is enforced at runtime.
+
+Author identity on Claude: from Claude Code 2.1.345 each hook names the model serving the session, and Empirica records
+that as the producer of the evidence. Older releases in the range send no model, so Empirica reads the newest assistant
+message in the session transcript. Claude Code writes that file late, so there the first tool call after `/model` can still
+be recorded under the model switched away from.
+
+Machine readiness: `/empirica` runs the `empirica-preflight` skill's check before it creates a run and refuses on any
+failure, naming the failed checks; a start that goes ahead shows the check's warnings ([ADR-0075](adr/0075-refuse-to-start-a-run-on-a-machine-that-cannot-finish-it.md)).
+It checks:
+- the Python floor and the runtime;
+- the host version;
+- on Claude, the MCP server; on Pi, Node 22.6;
+- the state home;
+- git 2.31 and the project's work tree;
+- the qualified spike sandbox for the run's profile, and its journals;
+- on Claude, an auditor distinct from the author.
+
+Run the skill (`/empirica:empirica-preflight`, `/skill:empirica-preflight`, or `make empirica-preflight`) to see each
+failure with its fix.
+
+Python: every host starts the runtime with the `python3` on its `PATH`, which must be 3.9 or newer (macOS's own
+`/usr/bin/python3` is). The runtime imports only the standard library, so nothing is installed for it
+([ADR-0074](adr/0074-run-the-empirica-runtime-on-a-stock-python3-3-9-with-the-standard-library-only.md)); an older
+interpreter stops at import with a message naming the floor and the interpreter it found.
 
 | Surface | Deliberative | Auto, human present | Auto, delegated (`EMPIRICA_AUTO_DELEGATION=1`) |
 |---|---|---|---|
@@ -14,7 +38,6 @@ Host versions: Pi's range (`>=1.0.0,<2.0.0`) is enforced at `/empirica` start (a
 | Claude Code, non-interactive (`-p`, SDK) | Refused: nobody can approve the configuration | Refused: auto needs the delegation | **Broken** ([#103](https://github.com/obzenner/siffran/issues/103)): Claude Code's default permission mode refuses Empirica's own tools, so the run starts but cannot take a step, and the process exits 0. Use an interactive session |
 | Pi TUI and RPC | Supported | Supported | Supported |
 | Pi print and JSON (`pi -p`, `--mode json`) | Refused: nobody can approve | Refused: auto needs the delegation | Supported; notices go to stderr, the command waits for the run it started, a refusal exits 1; nobody can confirm evidence |
-| Codex | Not available | Not available | Not available |
 
 Claude Code's own *auto permission mode* (a server-side classifier reviews tool calls; `/status` shows `Auto mode server: Enabled`) is unrelated to Empirica's auto control mode above. From Empirica 7.0.2 the audit launches under it in every Claude control mode; 7.0.0 and 7.0.1 could not (see the [upgrade guide](upgrading-empirica-7.md#claude-code-auto-mode-the-audit-launch-702)).
 
@@ -33,11 +56,12 @@ heading, the bound document's `Details:` line and its copy surface, and each fie
 description repeats what is being decided in full: the quote, the decision claim's text and the
 terminal consent's residual count ([ADR-0072](adr/0072-bind-human-decisions-to-a-core-owned-immutable-hitl-document.md), PR 19); Pi is unchanged.
 
-## Empirica 7 spike authority
+## Empirica 8 spike authority
 
-Empirica **7.0.0** is the plugin major; its public wire remains `empirica/v2`, current run storage is
-`empirica.run/4`, and the observer model remains `empirica-ui-view/v1`. See the
-[upgrade guide](upgrading-empirica-7.md) (and [the 6 guide](upgrading-empirica-6.md)), [ADR-0071](adr/0071-bind-spikes-to-qualified-docker-authority-per-run.md), and the
+Empirica **8.0.0** is the plugin major; its public wire remains `empirica/v2`, current run storage is
+`empirica.run/4`, and the observer model remains `empirica-ui-view/v1`. On macOS the qualified authority is a Colima
+profile only; Docker Desktop is refused. See the
+[upgrade guide](upgrading-empirica-8.md) (and the [7](upgrading-empirica-7.md) and [6](upgrading-empirica-6.md) guides), [ADR-0071](adr/0071-bind-spikes-to-qualified-docker-authority-per-run.md), and the
 [normative Docker support contract](../contracts/empirica-docker-spike/v1/README.md). The support contract's internal `/1` does not add a legacy runtime surface.
 
 An operator separately qualifies one exact local Unix Docker authority after the final tree is clean and committed.
@@ -79,7 +103,7 @@ later framework constant.
 
 The local-image resolver, capability authority, single-container Docker compiler, semantic static and terminal admission, immutable snapshot staging, bounded effects, reconstructing journal, exact-ID cleanup/recovery, production harness, and five-probe qualification are `/2`-native. Qualification and installation are deliberately separate operator commands. Ordinary production execution only reads a current exact `siffran.empirica.docker-spike-qualification-record/2` record through an exact `siffran.empirica.docker-spike-qualification-pointer/2`; an absent, legacy, malformed, or drifted record freezes spikes unavailable and is never repaired or migrated.
 
-After Docker is already running and the operator has acquired a suitable local server-native Linux image, `make generic-docker-qualify-candidate PROFILE=<docker-isolated-v1|docker-networked-v1> IMAGE=<local-ref> DOCKER=<absolute-cli> OUT=<absolute-private-candidate.json> WORK=<absolute-private-work-root>` runs the five bounded probes and writes only the selected mode-0600 candidate. `DOCKER=` may name the normal absolute Docker Desktop symlink; it is accepted only when it resolves to a canonical regular executable. `OUT=`, `WORK=`, and `SANDBOX_HOME=` must be canonical owner-controlled absolute paths and cannot contain comma or quote characters because Docker's mount input is CSV. `OUT=` names a new file: it must not exist yet, and its parent must already exist as a real directory (not a symlink) that you own with mode exactly `0700`; the command does not create it. The check runs when the candidate is written, after all five probes, so create the private directory first or a full qualification ends without a candidate. It never installs a record or pointer. Review that result, then separately run `make generic-docker-install-candidate PROFILE=<same-profile> CANDIDATE=<absolute-candidate.json> SANDBOX_HOME=<absolute-private-sandbox-home>` to revalidate the candidate against current semantic capabilities and implementation identity and atomically publish only the new `/2` record and pointer. The install command never qualifies, acquires an image, or touches a legacy namespace.
+After Docker is already running and the operator has acquired a suitable local server-native Linux image, `make generic-docker-qualify-candidate PROFILE=<docker-isolated-v1|docker-networked-v1> IMAGE=<local-ref> DOCKER=<absolute-cli> OUT=<absolute-private-candidate.json> WORK=<absolute-private-work-root>` runs the five bounded probes and writes only the selected mode-0600 candidate. `DOCKER=` may name a symlink (a Homebrew or Nix profile `docker`); it is accepted only when it resolves to a canonical regular executable. `OUT=`, `WORK=`, and `SANDBOX_HOME=` must be canonical owner-controlled absolute paths and cannot contain comma or quote characters because Docker's mount input is CSV. `OUT=` names a new file: it must not exist yet, and its parent must already exist as a real directory (not a symlink) that you own with mode exactly `0700`; the command does not create it. The check runs when the candidate is written, after all five probes, so create the private directory first or a full qualification ends without a candidate. It never installs a record or pointer. Review that result, then separately run `make generic-docker-install-candidate PROFILE=<same-profile> CANDIDATE=<absolute-candidate.json> SANDBOX_HOME=<absolute-private-sandbox-home>` to revalidate the candidate against current semantic capabilities and implementation identity and atomically publish only the new `/2` record and pointer. The install command never qualifies, acquires an image, or touches a legacy namespace.
 
 Qualification is explicit and profile-specific. Isolated uses Docker network
 `none`; networked creates one private non-internal bridge for the single verdict container, allowing
@@ -91,7 +115,7 @@ context, or starts/stops the daemon or VM. Implementation, policy, endpoint, sem
 platform, selected profile, image evidence, all five observations, scoped cleanup proof, execution
 binding, and record identity are sealed; Docker patch/cgroup diagnostic strings, host-Python architecture, NCPU/MemTotal, optional security options, and CLI/Python bytes
 are not installed semantic authority. Discovery scrubs `DOCKER_HOST`, so a rootless operator selects the rootless daemon with `docker context use rootless` (not `export DOCKER_HOST=unix:///run/user/$UID/docker.sock`) before qualifying and running; the qualified endpoint is the context's local Unix socket. A changed bound fact requires an explicit new candidate and install, and the new
-record applies only to future runs. On macOS with Colima instead of Docker Desktop: finish every Empirica run with spikes in flight before you switch, because a journal from another endpoint makes every new spike unavailable, and Docker Desktop can recover its journals only after it is qualified and installed again; switching between Colima profiles, or back to Docker Desktop, needs the same care. Select Colima's context (`colima`, or `colima-<profile>`; its endpoint must be `~/.colima/<profile>/docker.sock` in the account's user-database home, which must equal `$HOME`). Keep `WORK=` and `SANDBOX_HOME=` under that home, because Colima shares only the home with its VM by default. Load the qualification and spike images into Colima's own image store. An endpoint with whitespace is refused on every host, so a home with a space cannot be used. A Homebrew `docker` CLI resolves to a versioned path, so qualify again after `brew upgrade` removes the old one. The profile-owned `DOCKER_CONFIG` directory must remain empty; if a Docker CLI release writes metadata there, ordinary execution refuses with an instruction to inspect and remove the foreign entries, and the affected profile must be qualified and installed again. Whether any supported live Docker release writes such metadata remains a live-only qualification question.
+record applies only to future runs. On macOS, Colima is the only supported engine: Docker Desktop is refused since Empirica 8.0.0, whatever its identity or socket. Finish every Empirica run with spikes in flight before you upgrade from a Docker Desktop install or switch Colima profiles, because a journal from another endpoint makes every new spike unavailable, and a Docker Desktop journal can then only be resolved by the exact-ID operator procedure below. Select Colima's context (`colima`, or `colima-<profile>`; its endpoint must be `~/.colima/<profile>/docker.sock` in the account's user-database home, which must equal `$HOME`). Keep `WORK=` and `SANDBOX_HOME=` under that home, because Colima shares only the home with its VM by default. Load the qualification and spike images into Colima's own image store. An endpoint with whitespace is refused on every host, so a home with a space cannot be used. A Homebrew or Nix `docker` CLI resolves to a versioned path, so qualify again after an upgrade removes the old one. The profile-owned `DOCKER_CONFIG` directory must remain empty; if a Docker CLI release writes metadata there, ordinary execution refuses with an instruction to inspect and remove the foreign entries, and the affected profile must be qualified and installed again. Whether any supported live Docker release writes such metadata remains a live-only qualification question.
 
 An unavailable spike returns a Fault whose closed `reason` (for example `lifecycle-unavailable` or `cleanup-unavailable`) is explained, with every other agent-visible limit, in public-contract clause `evidence/spike/limits` (GetContract section `evidence/spike`). An unfinished operation is recovered automatically before the next spike on the same Docker daemon (same endpoint, server OS, and architecture), from the data its owner-only journal persisted, even after a plugin or engine upgrade or a requalification. A journal recorded under another endpoint fails closed, because its IDs belong to another daemon: after an endpoint switch every spike returns `cleanup-unavailable` until that journal is recovered on its own endpoint or resolved by the procedure below. When recovery stays stuck, follow the exact-ID operator procedure in the [support contract](../contracts/empirica-docker-spike/v1/README.md#private-stuck-operation-diagnosis), which covers recorded-ID, cidfile-only, and no-ID journals; nothing private is logged. Never clean by Docker name or label alone.
 

@@ -29,32 +29,39 @@ function spikeBackendHtml(backend) {
   return `<aside class="flex min-w-0 flex-col gap-3xs rounded-m border border-border p-xs text-xs" role="note" data-spike-backend><span>${joined(t("spike_backend.qualified"), profile, t("spike_backend.read_only"), t("spike_backend.not_health"))}</span>${identity(backend.qualification_record_digest, "spike_backend.record")}${identity(backend.execution_binding_digest, "spike_backend.execution")}</aside>`;
 }
 
-/** The run's head: its standing, its goal, and one line of where it is (project, attempt, claims, last change), then the
- * session to copy. The project's repository and the full time are a hover away. */
-function headerHtml({ row, project, attempts, detail, now }) {
+/** The run's head (V3, the run as a document): one line of where it is (project, attempt, claims, last change) beside Close,
+ * the goal as the page's heading, then its standing and the session a person would go to. The project's repository and the
+ * full time are a hover away; the run's key, what the session's host recorded and the read-only binding are under About. */
+function headerHtml({ row, project, attempts, now }) {
   const where = joined(
     project ? `<span title="${esc(project.repo ?? "")}" data-project>${esc(project.label)}</span>` : "",
     t("row.attempt", { at: row.generation, of: attempts.length }),
     row.state === null ? "" : progress(row),
     row.updated === null ? "" : `<span title="${esc(when(row.updated))}">${esc(ago(row.updated, now))}</span>`);
-  return `<header class="flex flex-col gap-xs">
-    <div class="flex items-center justify-between gap-s"><span title="${esc(row.standing === "not_ended" ? plain("now.not_ended") : "")}">${chip("standing", row.standing)}</span>
-      <button type="button" class="btn" data-variant="ghost" data-size="sm" data-close aria-label="${t("sheet.close")}">${t("sheet.close")}</button></div>
-    <h1 class="text-l font-semibold" tabindex="-1" data-title>${row.goal === null ? t("goal.unread") : esc(clip(row.goal, 160))}</h1>
+  return `<header class="flex flex-col gap-s">
+    <div class="flex items-center justify-between gap-s"><p class="min-w-0 text-xs text-muted-foreground" data-where>${where}</p>
+      <button type="button" class="btn shrink-0" data-variant="ghost" data-size="sm" data-close aria-label="${t("sheet.close")}">${t("sheet.close")}</button></div>
+    <h1 class="font-prose text-xl font-medium" tabindex="-1" data-title>${row.goal === null ? t("goal.unread") : esc(clip(row.goal, 160))}</h1>
     ${row.goal !== null && row.goal.length > 160 ? `<ev-more text="${esc(row.goal)}"></ev-more>` : ""}
-    <p class="text-xs text-muted-foreground" data-where>${where}</p>
-    ${detail ? spikeBackendHtml(detail.spike_backend) : ""}
-    <div class="flex flex-col gap-3xs text-xs" data-run-key><ev-copy text="${esc(row.key)}" label="fact.run_key"></ev-copy></div>
-    ${row.session ? `<div class="flex flex-col gap-3xs text-xs">${sessionHtml(row.session)}${sessionContextHtml(row.session)}</div>` : ""}
+    <div class="flex flex-wrap items-center gap-x-m gap-y-xs"><span title="${esc(row.standing === "not_ended" ? plain("now.not_ended") : "")}">${chip("standing", row.standing)}</span>
+      ${row.session ? `<span class="text-xs">${sessionHtml(row.session)}</span>` : ""}</div>
   </header>`;
+}
+
+/** About the run, last: its key to copy, what the session's host recorded, and the read-only spike binding. */
+function aboutHtml({ row, detail }) {
+  const body = `${detail ? spikeBackendHtml(detail.spike_backend) : ""}
+    <div class="flex flex-col gap-3xs text-xs" data-run-key><ev-copy text="${esc(row.key)}" label="fact.run_key"></ev-copy></div>
+    ${row.session ? sessionContextHtml(row.session) : ""}`;
+  return section("about", t("about.title"), body);
 }
 
 /** What is owed (an active run) or what was left (an ended one): the observer's own words, grouped, with who acts and where. */
 function nowHtml(ctx) {
   const { row, detail, href } = ctx;
   const ended = row.attention === "ended";
-  const left = (x) => `<span class="flex flex-col items-start gap-3xs text-s"><span>${esc(x.message)}</span>${x.claims.map((c) => claimLink(row, c, href)).join("")}</span>`;
-  const owes = (x) => `<span class="flex flex-col items-start gap-3xs"><span class="text-xs font-medium text-muted-foreground">${whoWhere(x)}</span><span class="text-s">${esc(x.message)}</span>${(x.claims ?? []).map((c) => claimLink(row, c, href)).join("")}</span>`;
+  const left = (x) => `<span class="flex flex-col items-start gap-3xs text-s"><span class="font-prose text-m">${esc(x.message)}</span>${x.claims.map((c) => claimLink(row, c, href)).join("")}</span>`;
+  const owes = (x) => `<span class="flex flex-col items-start gap-3xs"><span class="text-xs font-medium text-muted-foreground">${whoWhere(x)}</span><span class="font-prose text-m">${esc(x.message)}</span>${(x.claims ?? []).map((c) => claimLink(row, c, href)).join("")}</span>`;
   let body;
   if (row.attention === null) body = `<p class="text-s">${t("now.unread")}</p>`;
   else if (!detail) body = loading(ctx);
@@ -70,7 +77,8 @@ function nowHtml(ctx) {
     const owed = detail.outstanding ?? [], so_far = detail.residuals ?? [];
     body = `${owed.length ? list(owed.map(owes)) : `<p class="text-s text-muted-foreground">${t("row.nothing_owed")}</p>`}${so_far.length ? `<h3 class="text-s font-medium">${t("now.unresolved_so_far")}</h3>${list(so_far.map(left))}` : ""}`;
   }
-  return section("now", t(ended ? "now.outcome" : "now.title"), body);
+  // what a human owes is the one thing on the page to act on: it is set apart in the human tone
+  return section("now", t(ended ? "now.outcome" : "now.title"), body, { tone: row.standing === "needs_human" ? "human" : null });
 }
 
 /** Every audit verdict as the observer serves them, newest first: the verdict, who audited and how independent they were
@@ -93,7 +101,7 @@ function auditsHtml({ row, detail, now }) {
 
 /** What a decision is attached to, in words: the claim (a link to it in this sheet), the source, or the plan. */
 function decidedHtml(d, { row, href }) {
-  if (d.claim) return `<span class="text-xs" data-decision-claim="${esc(d.claim)}">${claimLink(row, d.claim, href) || esc(d.claim)}${d.source ? " · " : ""}${d.source ? `<ev-copy text="${esc(d.source)}" quiet=""></ev-copy>` : ""}</span>`;
+  if (d.claim) return `<span class="text-xs" data-decision-claim="${esc(d.claim)}">${joined(claimLink(row, d.claim, href) || esc(d.claim), d.source ? `<ev-copy text="${esc(d.source)}" quiet=""></ev-copy>` : "")}</span>`;
   if (d.source) return `<ev-copy text="${esc(d.source)}" quiet=""></ev-copy>`;
   return d.plan === null ? "" : `<span class="text-xs text-muted-foreground">${t("decision.plan", { plan: d.plan })}</span>`;
 }
@@ -152,7 +160,7 @@ function documentBodyHtml(body) {
     + `<ev-copy text="${esc(r.source_ref)}" quiet=""></ev-copy>`
     + (r.citation ? `<blockquote class="border-l-2 border-border pl-s"><ev-more text="${r.citation}"></ev-more></blockquote>` : "")
     + `<span class="text-xs text-muted-foreground">${t("document.record.verified_as", { class: r.verification_class })}</span></span>`))));
-  return `<div class="flex flex-col gap-s">${common ? `<dl class="flex flex-col gap-3-xs">${common}</dl>` : ""}${parts.join("") ? `<dl class="flex flex-col gap-3xs">${parts.join("")}</dl>` : ""}</div>`;
+  return `<div class="flex flex-col gap-s">${common ? `<dl class="flex flex-col gap-3xs">${common}</dl>` : ""}${parts.join("") ? `<dl class="flex flex-col gap-3xs">${parts.join("")}</dl>` : ""}</div>`;
 }
 
 /** The decision's immutable document, as the run's own store reads it now (PR 15, operator finding F2): the honest
@@ -171,7 +179,7 @@ function documentHtml(d, ctx, pointed_at) {
     <summary class="cursor-pointer break-all text-muted-foreground">${stateHtml("document", doc.status, "glyph")} <span>${t("decision.document")}</span></summary>
     <div class="flex min-w-0 flex-col gap-3xs pt-xs">${contents}
       <div class="pt-3xs text-muted-foreground">${t("decision.document.footer")}</div>
-      <div class="flex flex-wrap gap-s"><ev-copy text="${doc.digest}" label="decision.document.digest"></ev-copy><ev-copy text="${doc.path}" label="decision.document.path"></ev-copy></div>
+      <div class="flex flex-wrap gap-s"><ev-copy text="${esc(doc.digest)}" label="decision.document.digest"></ev-copy><ev-copy text="${esc(doc.path)}" label="decision.document.path"></ev-copy></div>
     </div>
   </details>`;
 }
@@ -224,7 +232,7 @@ export function sheetHtml(ctx) {
   const claims = row.claims === null ? `<p class="text-s">${t("claims.unread")}</p>` : claimsHtml(ctx);
   const dropped = detail ? detail.dropped : undefined;
   const changed = changedHtml(ctx);
-  return `<article class="flex flex-col gap-s" aria-label="${t("sheet.label")}">
+  return `<article class="flex flex-col gap-m" aria-label="${t("sheet.label")}">
     ${headerHtml(ctx)}
     ${noticeHtml(ctx.notice)}
     ${nowHtml(ctx)}
@@ -235,5 +243,6 @@ export function sheetHtml(ctx) {
     ${section("attempts", t("attempts.title"), attemptsHtml(ctx), { count: ctx.attempts.length > 1 ? num(ctx.attempts.length) : null, open: ctx.attempts.length > 1 })}
     ${detail?.steps ? section("history", t("history.title"), `${changed}${historyHtml(ctx)}`, { count: count("history.count", detail.steps.length), open: false }) : ""}
     ${governanceHtml(ctx)}
+    ${aboutHtml(ctx)}
   </article>`;
 }

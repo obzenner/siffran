@@ -63,24 +63,29 @@ export function ago(seconds, nowMs) {
 export const num = (n) => new Intl.NumberFormat().format(n);
 
 /** One value of a contract vocabulary as glyph and word. `variant`: "full" (the word always, where a person acts or reads
- * a state alone), "glyph" (the glyph, its word in the title and for screen readers, shown beside it in words mode: the
- * `Aa` toggle), "chip" (a badge on a tint). Unknown values render as "Unknown". */
+ * a state alone), "glyph" (the glyph, its word in the title - the one variant with a title: elsewhere the word is on
+ * screen, and an inner title would hide an outer one's explanation - and for screen readers, shown beside it in words mode: the
+ * `Aa` toggle), "small" (glyph and word, both always shown, at the small size: a list row's second line), "chip" (a badge
+ * on a tint). Unknown values render as "Unknown". */
 export function stateHtml(domain, value, variant = "full") {
   const s = stateOf(domain, value), tone = TONE[s.tone], label = t(`${s.copy}.label`);
   if (variant === "chip") return `<span class="badge ${tone.fg} ${tone.tint}">${icon(s.icon)}<span>${label}</span></span>`;
-  const word = variant === "glyph" ? "ev-word text-xs" : "text-s font-medium";
-  return `<span class="inline-flex shrink-0 items-center gap-2xs ${tone.fg}" title="${esc(plain(`${s.copy}.label`))}" ${s.live && variant === "glyph" ? "data-live" : ""}>${icon(s.icon)}<span class="${word}">${label}</span></span>`;
+  const word = { glyph: "ev-word text-xs", small: "text-xs" }[variant] ?? "text-s font-medium";
+  // a live state breathes; beside a word always shown only its glyph does, so the word stays still to read
+  const glyph = s.live && variant === "small" ? `<span class="inline-flex" data-live>${icon(s.icon)}</span>` : icon(s.icon);
+  const title = variant === "glyph" ? ` title="${esc(plain(`${s.copy}.label`))}"` : "";
+  return `<span class="inline-flex shrink-0 items-center gap-2xs ${tone.fg}"${title} ${s.live && variant === "glyph" ? "data-live" : ""}>${glyph}<span class="${word}">${label}</span></span>`;
 }
 
 /** Literal class sets per tone (E7: no string-built classes; Tailwind scans these literals). */
 export const TONE = {
-  positive: { fg: "text-tone-positive", tint: "bg-tone-positive-tint", solid: "bg-tone-positive" },
-  negative: { fg: "text-tone-negative", tint: "bg-tone-negative-tint", solid: "bg-tone-negative" },
-  caution: { fg: "text-tone-caution", tint: "bg-tone-caution-tint", solid: "bg-tone-caution" },
-  info: { fg: "text-tone-info", tint: "bg-tone-info-tint", solid: "bg-tone-info" },
-  human: { fg: "text-tone-human", tint: "bg-tone-human-tint", solid: "bg-tone-human" },
-  audit: { fg: "text-tone-audit", tint: "bg-tone-audit-tint", solid: "bg-tone-audit" },
-  neutral: { fg: "text-tone-neutral", tint: "bg-tone-neutral-tint", solid: "bg-tone-neutral" },
+  positive: { fg: "text-tone-positive", tint: "bg-tone-positive-tint", solid: "bg-tone-positive-mark", edge: "border-l-tone-positive" },
+  negative: { fg: "text-tone-negative", tint: "bg-tone-negative-tint", solid: "bg-tone-negative-mark", edge: "border-l-tone-negative" },
+  caution: { fg: "text-tone-caution", tint: "bg-tone-caution-tint", solid: "bg-tone-caution-mark", edge: "border-l-tone-caution" },
+  info: { fg: "text-tone-info", tint: "bg-tone-info-tint", solid: "bg-tone-info-mark", edge: "border-l-tone-info" },
+  human: { fg: "text-tone-human", tint: "bg-tone-human-tint", solid: "bg-tone-human-mark", edge: "border-l-tone-human" },
+  audit: { fg: "text-tone-audit", tint: "bg-tone-audit-tint", solid: "bg-tone-audit-mark", edge: "border-l-tone-audit" },
+  neutral: { fg: "text-tone-neutral", tint: "bg-tone-neutral-tint", solid: "bg-tone-neutral-mark", edge: "border-l-tone-neutral" },
 };
 
 /** Shorten prose to `n` characters. Presentation only: the full text is always one click away. */

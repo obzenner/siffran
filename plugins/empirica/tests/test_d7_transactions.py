@@ -54,11 +54,10 @@ from application.protocol import host_profile_id  # noqa: E402
 CLAUDE_PROFILE = host_profile_id("claude-code")
 PI_PROFILE = host_profile_id("pi")
 
-# The response schema rooted at its RunView definition (same $id, so shared refs resolve).
+# The response schema rooted at its RunView definition (its refs are all local), checked by the reference jsonschema.
 RUN_VIEW = jsonschema.validators.validator_for(protocol._RESPONSE_SCHEMA)(
     {key: protocol._RESPONSE_SCHEMA[key] for key in ("$schema", "$id", "$defs")}
-    | {"$ref": "#/$defs/runView"},
-    registry=protocol._SCHEMA_REGISTRY)
+    | {"$ref": "#/$defs/runView"})
 
 
 class Runs:
@@ -776,7 +775,7 @@ class D7TransactionTests(unittest.TestCase):
             coordinator = ProductionCoordinator(Workspace(), Harness(), Runs(), Artifacts(), profile, {})
             started = coordinator.handle({"type": "StartRun",
                 "selector": {"project": "p", "session": session}, "goal": "execution",
-                "control_mode": "auto" if profile.startswith("codex") else "deliberative",
+                "control_mode": "deliberative",
                 "invocation": {**TEST_INVOCATION, "signal": "transaction test"},
                 "budgets": {"max_spawns": 1, "max_audit_spawns": 1}}, "start")
             run_id = started["result"]["run"]["id"]

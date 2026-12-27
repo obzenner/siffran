@@ -405,20 +405,21 @@
       "boundary": "HB-ACT",
       "title": "a human-typed command starts a run with the verbatim goal",
       "control_mode_dependent": false,
-      "outcomes": "- Claude: `started` | `refused` (structural `Block`: empty goal, unknown flag, non-interactive auto without delegation → \"Empirica did not start: …\", exit 0) | `faulted` (same block, operator-visible code) | `internal-error` (block \"internal error\"). Start never wedges prompt expansion.\n- Pi: `started` | `refused` (notify \"/empirica could not start a run: …\") (the `/empirica` command's own refusals: empty goal, unknown flag, owner refusal).\n- Codex: best-effort `started` or refused; non-delegated auto and deliberative refused.",
+      "outcomes": "- Claude: `started` | `refused` (structural `Block`: empty goal, unknown flag, non-interactive auto without delegation → \"Empirica did not start: …\", exit 0) | `not-ready` (the empirica-preflight gate refused before StartRun, ADR-0075: same block naming the failed checks and `/empirica:empirica-preflight`; an empty goal keeps the core's refusal) | `faulted` (same block, operator-visible code) | `internal-error` (block \"internal error\"). Start never wedges prompt expansion.\n- Pi: `started` | `refused` (notify \"/empirica could not start a run: …\") (the `/empirica` command's own refusals: empty goal, unknown flag, owner refusal) | `not-ready` (the readiness gate refused after those and before StartRun, ADR-0075: \"/empirica not started: this machine is not ready (…)\"; stderr and exit 1 in print/JSON mode).",
       "scenarios": [
         "EHB-ACT-01",
         "EHB-ACT-02",
-        "EHB-ACT-03"
+        "EHB-ACT-03",
+        "EHB-ACT-06"
       ],
-      "sources": "ADR-19 (Creation), ADR-33, ADR-60 (\"A run requires a nonblank goal … Trusted host activation records invocation provenance\"), QREF scenarios `activation_verbatim_goal`, `empty_goal_refusal`, `noninteractive_auto_refusal`; CODE `P/adapters/claude/lifecycle.py:291-324`, `P/adapters/claude/run_start.py`."
+      "sources": "ADR-19 (Creation), ADR-33, ADR-60 (\"A run requires a nonblank goal … Trusted host activation records invocation provenance\"), QREF scenarios `activation_verbatim_goal`, `empty_goal_refusal`, `noninteractive_auto_refusal`; CODE `P/adapters/claude/lifecycle.py` (`run_start_main`, `_preflight_gate`), `P/adapters/claude/run_start.py`, ADR-0075, `P/skills/empirica-preflight/scripts/preflight.py`, `P/adapters/pi/src/readiness-gate.ts`."
     },
     {
       "id": "HX-ACT-02",
       "boundary": "HB-ACT",
       "title": "invocation provenance and the initial human surface",
       "control_mode_dependent": false,
-      "outcomes": "- Claude: `interactive` from `CLAUDE_CODE_ENTRYPOINT` (`cli` true, `sdk-cli` false) then the transcript, else unknown; `human_surface = unobserved` (the MCP client has not yet declared form elicitation); `audit_retrieval = {local, workspace}` (the auditor definition, `WebFetch` never credited).\n- Pi: `interactive` true for `ctx.mode` tui/rpc, false for print/json; `human_surface` = `human` iff `ctx.hasUI`, else `unavailable`; never `unobserved`; `audit_retrieval` from the live preflight.\n- Codex: no human ingress → `unavailable`; `audit_retrieval = []`.",
+      "outcomes": "- Claude: `interactive` from `CLAUDE_CODE_ENTRYPOINT` (`cli` true, `sdk-cli` false) then the transcript, else unknown; `human_surface = unobserved` (the MCP client has not yet declared form elicitation); `audit_retrieval = {local, workspace}` (the auditor definition, `WebFetch` never credited).\n- Pi: `interactive` true for `ctx.mode` tui/rpc, false for print/json; `human_surface` = `human` iff `ctx.hasUI`, else `unavailable`; never `unobserved`; `audit_retrieval` from the live preflight.",
       "scenarios": [
         "EHB-ACT-04",
         "EHB-ACT-05"
@@ -428,21 +429,21 @@
     {
       "id": "HX-ADM-01",
       "boundary": "HB-ADM",
-      "title": "the Pi version is checked against its range at start; the Claude range is documented; the pi-subagents range is enforced at runtime",
+      "title": "the Pi version is checked against its range at start; the Claude range is checked by the readiness gate where readable; the pi-subagents range is enforced at runtime",
       "control_mode_dependent": false,
-      "outcomes": "- Pi: `>=1.0.0,<2.0.0` (user ruling 2026-10-08; nothing older is supported, ADR-0069); qualified version `1.1.0`; profile id `pi+pi-subagents-foreground-audit-v1` (the policy, never a version, ADR-0069). `/empirica` reads Pi's own version (`VERSION` of `@earendil-works/pi-coding-agent`) and refuses to start outside the range, or when the version cannot be read, with `host.version_unsupported` naming the observed version and the range; in print and JSON mode the refusal goes to stderr and exits 1. The one check is `checkHostVersion` in `host-profile.ts`, which reads the range from the contract.\n- Claude: interval `>=2.1.278,<2.2.0`; qualified version `2.1.296` (the version the long-running scenarios run on); profile id `claude-code`, which never carries a version (ADR-0069). The interval is the documented supported range and is **not checked**: hook payloads carry no host version. Claude is admitted by observed capability.\n- pi-subagents: its range is enforced at runtime (`HX-ADM-02`).\n- Codex: exact `0.146.0`.",
+      "outcomes": "- Pi: `>=1.0.0,<2.0.0` (user ruling 2026-10-08; nothing older is supported, ADR-0069); qualified version `1.1.0`; profile id `pi+pi-subagents-foreground-audit-v1` (the policy, never a version, ADR-0069). `/empirica` reads Pi's own version (`VERSION` of `@earendil-works/pi-coding-agent`) and refuses to start outside the range, or when the version cannot be read, with `host.version_unsupported` naming the observed version and the range; in print and JSON mode the refusal goes to stderr and exits 1. The one check is `checkHostVersion` in `host-profile.ts`, which reads the range from the contract.\n- Claude: interval `>=2.1.278,<2.2.0`; qualified version `2.1.296` (the version the long-running scenarios run on); profile id `claude-code`, which never carries a version (ADR-0069). Hook payloads carry no host version, so the hooks admit Claude by observed capability; the readiness gate (ADR-0075) reads `claude --version` where it resolves and refuses a version outside the interval (unreadable is a warning, not a refusal), and warns below 2.1.345, where the author model comes from the transcript.\n- pi-subagents: its range is enforced at runtime (`HX-ADM-02`).",
       "scenarios": [
         "EHB-ADM-01",
         "EHB-ADM-02"
       ],
-      "sources": "ADR-52 (decision and its amendments), ADR-0069 (G5-R2 and G9-R1), `contracts/empirica/v2/host-profiles.json` (`version` and `compatibility`), `plugins/empirica/adapters/pi/src/host-profile.ts` (`checkHostVersion`), PROGRESS \"User ruling 2026-10-08\" and \"G19b round\". Tests: `plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (G19b)…`, `scripts/tests/test_validate_empirica_activation.py::test_the_committed_skill_is_accepted`."
+      "sources": "ADR-52 (decision and its amendments), ADR-0069 (G5-R2 and G9-R1), `contracts/empirica/v2/host-profiles.json` (`version` and `compatibility`), `plugins/empirica/adapters/pi/src/host-profile.ts` (`checkHostVersion`), PROGRESS \"User ruling 2026-10-08\" and \"G19b round\". Tests: `plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (G19b)…`, `scripts/tests/test_validate_empirica_activation.py::test_the_committed_skill_is_accepted`, ADR-0075 (`P/skills/empirica-preflight/scripts/preflight.py` `check_host_version`)."
     },
     {
       "id": "HX-ADM-02",
       "boundary": "HB-ADM",
       "title": "the pi-subagents owner is bound and its version is in the supported range, or the run is refused",
       "control_mode_dependent": false,
-      "outcomes": "Pi: `bound` (reviewed: a compat record exists; or not reviewed: admitted by the owner's own parameter schema and live preflight, shown in the run view; only a `subagent` action some reviewed version has and the classifier calls read-only management runs) | `refused` with one of the closed `OwnerRefusalCode`s (`missing-tool`, `multiple-owners`, `owner-unobservable`, `package-not-pi-subagents`, `version-unobservable`, `child-process`, `preflight-unavailable`, `version-unsupported`, `tool-inactive`, `owner-changed`), each mapped to a public `host.subagents_*` reason (`owner-refusal.ts`) | `unsupported-call` (launch form the owner's version removed, control/mutation action, two launch forms). Claude / Codex: not applicable (no external runtime; a recorded one is `unexpected`). The launch preflight is also refused (`tools-not-read-only`, at start and at launch, any version) when its effective allowlist holds a tool outside `audit_child_tools`; the refusal text carries the contract message of `host.subagents_tools_not_read_only` (`residual.accept`).",
+      "outcomes": "Pi: `bound` (reviewed: a compat record exists; or not reviewed: admitted by the owner's own parameter schema and live preflight, shown in the run view; only a `subagent` action some reviewed version has and the classifier calls read-only management runs) | `refused` with one of the closed `OwnerRefusalCode`s (`missing-tool`, `multiple-owners`, `owner-unobservable`, `package-not-pi-subagents`, `version-unobservable`, `child-process`, `preflight-unavailable`, `version-unsupported`, `tool-inactive`, `owner-changed`), each mapped to a public `host.subagents_*` reason (`owner-refusal.ts`) | `unsupported-call` (launch form the owner's version removed, control/mutation action, two launch forms). Claude: not applicable (no external runtime; a recorded one is `unexpected`). The launch preflight is also refused (`tools-not-read-only`, at start and at launch, any version) when its effective allowlist holds a tool outside `audit_child_tools`; the refusal text carries the contract message of `host.subagents_tools_not_read_only` (`residual.accept`).",
       "scenarios": [
         "EHB-ADM-03",
         "EHB-ADM-04",
@@ -457,7 +458,7 @@
       "boundary": "HB-ADM",
       "title": "Claude reviewer derivation resolves, or the audit refuses",
       "control_mode_dependent": false,
-      "outcomes": "Claude: `alias-chosen` | `host-decides` (explicit subagent model) | `refused` (main family unobservable, or no distinct alias resolvable → `AuditProtocolError`, spawn denied). Environment of record: Bedrock, main `opus` (Opus 4.8 [1m]) → reviewer `sonnet` (Sonnet 5.5); the Haiku pin is reached only if the Sonnet pin is absent; main Sonnet 5.5 → `opus` (tests `EHB-MODEL-04`, `-05`, `-06`, S5-R4, no product change). Pi: model chosen by host settings order (canonical agent override, subagent default, main), refused if the effective reviewer identity equals the author's. Codex: not declared (no auditor model).",
+      "outcomes": "Claude: `alias-chosen` | `host-decides` (explicit subagent model) | `refused` (main family unobservable, or no distinct alias resolvable → `AuditProtocolError`, spawn denied). When the start's payload names the author, the readiness gate (ADR-0075) makes the same choice before the run exists and refuses the start where the spawn would be denied. Environment of record: Bedrock, main `opus` (Opus 4.8 [1m]) → reviewer `sonnet` (Sonnet 5.5); the Haiku pin is reached only if the Sonnet pin is absent; main Sonnet 5.5 → `opus` (tests `EHB-MODEL-04`, `-05`, `-06`, S5-R4, no product change). Pi: model chosen by host settings order (canonical agent override, subagent default, main), refused if the effective reviewer identity equals the author's.",
       "scenarios": [
         "EHB-ADM-06",
         "EHB-MODEL-02",
@@ -465,14 +466,14 @@
         "EHB-MODEL-05",
         "EHB-MODEL-06"
       ],
-      "sources": "ADR-60 \"Governance and invocation\"; `P/adapters/claude/lifecycle.py:252-272`; PROGRESS \"S5\" S5-R4; QREF claude.md (settings `env` must reach hooks)."
+      "sources": "ADR-60 \"Governance and invocation\"; `P/adapters/claude/lifecycle.py` (`_auditor_alias`); PROGRESS \"S5\" S5-R4; QREF claude.md (settings `env` must reach hooks); ADR-0075 (`check_auditor`)."
     },
     {
       "id": "HX-GOV-01",
       "boundary": "HB-GOV",
       "title": "nothing but preparation runs before an approved configuration, and route precedes investigation",
       "control_mode_dependent": true,
-      "outcomes": "Claude: `denied` (PreToolUse exit 2 with the core reason: `governance.approval_required`, `route.required`, `investigation.required`, …) | `admitted` (exit 0). Pi: `{block: true, reason}` | admitted. Codex: delegated acceptance only.",
+      "outcomes": "Claude: `denied` (PreToolUse exit 2 with the core reason: `governance.approval_required`, `route.required`, `investigation.required`, …) | `admitted` (exit 0). Pi: `{block: true, reason}` | admitted.",
       "outcomes_by_mode": "All four modes: nothing but preparation runs before an approved configuration, and route precedes investigation. What differs is the source of the approval: deliberative and auto-interactive-pre ask a human; auto-interactive-post and auto-delegated approve automatically inside the approved ceilings (auto-delegated: the fixed 8/1/2 envelope).",
       "scenarios": [
         "EHB-GOV-01",
@@ -485,7 +486,7 @@
       "boundary": "HB-GOV",
       "title": "a configuration dialog ends in approve, reject or no-decision",
       "control_mode_dependent": true,
-      "outcomes": "- Claude: `approved` | `declined` (MCP `decline` on the review form, which says \"Decline = reject · Esc = decide later\") | `no-decision` (cancel, timeout, malformed or invalid content, wrong id, stale proposal, no form). **An MCP `decline` on the locked confirmation is `no-decision`** (\"Decline/Esc = keep edits pending\"); the code is `adapters/governance.py:decision()`, `Dismiss() if confirmation else Reject()`.\n- Pi: `approved` | `declined` | `no-decision` (ui `undefined`, timeout, no UI → `governance.approval_unavailable`).\n- Codex: not declared (no dialog).",
+      "outcomes": "- Claude: `approved` | `declined` (MCP `decline` on the review form, which says \"Decline = reject · Esc = decide later\") | `no-decision` (cancel, timeout, malformed or invalid content, wrong id, stale proposal, no form). **An MCP `decline` on the locked confirmation is `no-decision`** (\"Decline/Esc = keep edits pending\"); the code is `adapters/governance.py:decision()`, `Dismiss() if confirmation else Reject()`.\n- Pi: `approved` | `declined` | `no-decision` (ui `undefined`, timeout, no UI → `governance.approval_unavailable`).",
       "outcomes_by_mode": "deliberative: a dialog before investigation and for every material change (locked confirmation when amended). auto-interactive-pre: one human approval episode before investigation. auto-interactive-post: no further dialog; non-raising changes are accepted automatically and raises are refused. auto-delegated: no dialog; proposals inside the fixed envelope only. `expected_approval_kind` (`host_ui` or `auto`) decides.",
       "scenarios": [
         "EHB-DLG-01",
@@ -500,7 +501,7 @@
       "boundary": "HB-TOOL",
       "title": "an investigative tool call is gated while a run is active",
       "control_mode_dependent": false,
-      "outcomes": "Claude: exit 0 | exit 2 with reason. Pi: permit | `{block:true, reason}`. Codex: declared hook, behaviour not read in G1.",
+      "outcomes": "Claude: exit 0 | exit 2 with reason. Pi: permit | `{block:true, reason}`.",
       "scenarios": [
         "EHB-TOOL-01",
         "EHB-TOOL-02",
@@ -625,7 +626,7 @@
       "boundary": "HB-REPORT",
       "title": "a report is the only way to ask for convergence, and it returns the core's decision unchanged",
       "control_mode_dependent": true,
-      "outcomes": "Claude and Pi: `Allow(converged=true)` | `Block` (closed reasons) | `Fault` | `settled-notice` (Pi gate only, for `human_wait`, `evidence_wait`, `budget_exhausted`). Codex: public-only, never trusted ingress.",
+      "outcomes": "Claude and Pi: `Allow(converged=true)` | `Block` (closed reasons) | `Fault` | `settled-notice` (Pi gate only, for `human_wait`, `evidence_wait`, `budget_exhausted`).",
       "outcomes_by_mode": "Budget recovery: in deliberative mode a raise is proposed for human approval (`budget.raise`); in every auto mode `budget.raise` is excluded (`recovery_exclusions.auto`) and exhaustion needs a fresh run or an honest `intent=stop`. A sole `budget.exhausted` settles the turn in all modes (`budget_exhausted`). `intent=stop` is available in every mode.",
       "scenarios": [
         "EHB-REPORT-01",
@@ -703,7 +704,7 @@
       "boundary": "HB-INT",
       "title": "an interrupt ends the turn without a gate, and nothing is granted",
       "control_mode_dependent": false,
-      "outcomes": "- Claude: turn end by interrupt = **no `Stop` event** (CC); an open MCP elicitation returns `cancel` → `no-decision`; a cancelled running tool does not fire `PostToolUseFailure`. The run stays active, not converged. A `/model` cancelled with Esc did not change settings (Q2 note).\n  - Pi: `agent_settled.aborted === true` (Pi) is observable and unused; a cancelled dialog returns `undefined` → `no-decision`; an interrupted `subagent` run returns exit 0 with a non-error \"Run paused after interrupt (<agent>)…\" result (0.76.1 `subagent-executor.js:3896`) and `finalOutput` \"Interrupted. Waiting for explicit next action.\" (`execution.js:1385`) → no verdict, `audit_failure` (`EHB-INT-03`); with a complete fence it is still a failure (`EHB-INT-04`, see `HX-AUDRES-01`).\n  - Codex: not declared.",
+      "outcomes": "- Claude: turn end by interrupt = **no `Stop` event** (CC); an open MCP elicitation returns `cancel` → `no-decision`; a cancelled running tool does not fire `PostToolUseFailure`. The run stays active, not converged. A `/model` cancelled with Esc did not change settings (Q2 note).\n  - Pi: `agent_settled.aborted === true` (Pi) is observable and unused; a cancelled dialog returns `undefined` → `no-decision`; an interrupted `subagent` run returns exit 0 with a non-error \"Run paused after interrupt (<agent>)…\" result (0.76.1 `subagent-executor.js:3896`) and `finalOutput` \"Interrupted. Waiting for explicit next action.\" (`execution.js:1385`) → no verdict, `audit_failure` (`EHB-INT-03`); with a complete fence it is still a failure (`EHB-INT-04`, see `HX-AUDRES-01`).",
       "scenarios": [
         "EHB-INT-01",
         "EHB-INT-02",
@@ -716,7 +717,7 @@
       "boundary": "HB-COMPACT",
       "title": "compaction never changes what the run knows",
       "control_mode_dependent": false,
-      "outcomes": "- Claude: `SessionStart` matcher `compact` → `RestoreRun` → bounded run view on stdout, then one line saying the claim graph is not in the view and is read with `empirica_read` `GetArgument`, exit 0 always; orphaned pending audits are reconciled first (`reconcile_orphans(…, include_pending=False)`). A restore failure writes one diagnostic line and exits 0. `PreCompact` is not used (it could block compaction, which Empirica does not).\n- Pi: `session_before_compact` is not handled, so Pi keeps its own summary. `session_compact` dispatches `RestoreRun` and sends one `empirica` message (`triggerTurn: false`: it never starts or continues a turn), carrying the handle, the rendered run view as untrusted data, and the line saying the claim graph is not in the view and is read with `empirica_read` `GetArgument`. It is delivered in the next model request without starting a turn (a `context` handler adds it until its entry is in the history, and at most until the first `agent_end`) and persisted as one `empirica` message. A restore failure sends the handle line only; a terminal run or no handle sends nothing; nothing throws. `session_compact_failed` is not handled.\n- Codex: `SessionStart` source `compact` re-evaluates.",
+      "outcomes": "- Claude: `SessionStart` matcher `compact` → `RestoreRun` → bounded run view on stdout, then one line saying the claim graph is not in the view and is read with `empirica_read` `GetArgument`, exit 0 always; orphaned pending audits are reconciled first (`reconcile_orphans(…, include_pending=False)`). A restore failure writes one diagnostic line and exits 0. `PreCompact` is not used (it could block compaction, which Empirica does not).\n- Pi: `session_before_compact` is not handled, so Pi keeps its own summary. `session_compact` dispatches `RestoreRun` and sends one `empirica` message (`triggerTurn: false`: it never starts or continues a turn), carrying the handle, the rendered run view as untrusted data, and the line saying the claim graph is not in the view and is read with `empirica_read` `GetArgument`. It is delivered in the next model request without starting a turn (a `context` handler adds it until its entry is in the history, and at most until the first `agent_end`) and persisted as one `empirica` message. A restore failure sends the handle line only; a terminal run or no handle sends nothing; nothing throws. `session_compact_failed` is not handled.",
       "scenarios": [
         "EHB-COMPACT-01",
         "EHB-COMPACT-02"
@@ -741,7 +742,7 @@
       "boundary": "HB-AUD-LAUNCH",
       "title": "the canonical audit is reserved, bound, foreground (Pi) or background (Claude), and inherits nothing from the author",
       "control_mode_dependent": false,
-      "outcomes": "Claude: `reserved-and-launched` | `denied` (reason). Pi: `reserved-and-launched` | `blocked` (closed code) | `rejected-after-reserve` (`audit_reject`, refunded once). Codex: Stop-owned bounded `codex exec`, identity `unverified`.",
+      "outcomes": "Claude: `reserved-and-launched` | `denied` (reason). Pi: `reserved-and-launched` | `blocked` (closed code) | `rejected-after-reserve` (`audit_reject`, refunded once).",
       "scenarios": [
         "EHB-AUDLAUNCH-01",
         "EHB-AUDLAUNCH-02",
@@ -893,7 +894,7 @@
       "control_modes": [
         "auto-delegated"
       ],
-      "setup": "delegated / non-interactive / Codex",
+      "setup": "delegated / non-interactive",
       "action": "start",
       "expected": "`human_surface = unavailable` at once; route `unavailable`",
       "covered_by": [
@@ -902,6 +903,28 @@
       ],
       "ledger_rows": [
         "ev_route_unavailable"
+      ]
+    },
+    {
+      "id": "EHB-ACT-06",
+      "boundary": "HB-ACT",
+      "control_modes": [
+        "any"
+      ],
+      "setup": "Claude/Pi, no run, a machine that fails the empirica-preflight check",
+      "action": "`/empirica <goal>` typed by the human",
+      "expected": "C: block \"Empirica did not start: this machine is not ready (…)\", no StartRun. P: notify \"/empirica not started: …\", no StartRun, no handle, no kickoff; print/JSON exit 1. An empty goal keeps the core's refusal. No verdict, one not exactly shaped, a timeout or a missing interpreter refuses too. On a start that is allowed, the verdict's warnings are shown (C: `systemMessage` and the author's context; P: a warning notice, information without a UI).",
+      "covered_by": [
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_a_failed_preflight_refuses_before_any_run_is_created",
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_no_verdict_a_malformed_one_a_timeout_or_a_missing_interpreter_refuses",
+        "plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (ADR-0075): /empirica creates no run on a machine the readiness gate refuses, in every mode",
+        "plugins/empirica/adapters/pi/test/readiness-gate.test.ts::no verdict, or one not exactly shaped, refuses",
+        "plugins/empirica/tests/test_preflight_skill.py::test_without_a_record_the_gate_runs_every_check_records_and_refuses_on_a_failure",
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_warnings_reach_the_user_and_the_author_when_the_run_starts",
+        "plugins/empirica/adapters/pi/test/gate.test.ts::readiness warnings are shown when the run starts and never fail a print-mode exit"
+      ],
+      "ledger_rows": [
+        "machine_ready"
       ]
     },
     {

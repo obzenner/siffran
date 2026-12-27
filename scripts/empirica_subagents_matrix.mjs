@@ -158,13 +158,19 @@ export function retrievalVerdict(version, { observed, reviewed = REVIEWED_RETRIE
  *  checkout (`projectAgentDefinition`, src/shared/launch-contract.js), so it differs between checkouts of the repository. */
 export const PATH_BEARING_DIGESTS = ["digest", "launchContractDigest", "definitionDigest"];
 
+/** pi-subagents names its temp directories after the OS user (`pi-subagents-uid-<uid>`), so a fixture captured by
+ *  one account differs from a capture by another in every artifact path. Only that segment is masked. */
+const UID_DIR = /pi-subagents-uid-\d+/g;
+
 /**
  * A contract digest hashes the launch contract with its machine-specific paths, so it differs between
  * install directories by construction. It is masked only when it is a sha256 hex string; anything else
- * (a missing or malformed digest) still differs from the checked-in fixture.
+ * (a missing or malformed digest) still differs from the checked-in fixture. The user id in a temp path is
+ * masked the same way.
  */
 export function maskMachineDigests(value) {
   if (Array.isArray(value)) return value.map(maskMachineDigests);
+  if (typeof value === "string") return value.replace(UID_DIR, "pi-subagents-uid-<uid>");
   if (value === null || typeof value !== "object") return value;
   return Object.fromEntries(Object.entries(value).map(([key, member]) => [key,
     PATH_BEARING_DIGESTS.includes(key) && typeof member === "string" && /^[0-9a-f]{64}$/.test(member)

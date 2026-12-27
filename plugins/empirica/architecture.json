@@ -27,31 +27,27 @@
     },
     "adapters.claude": {
       "roots": ["adapters/claude"],
-      "forbidden_imports": ["adapters.codex", "adapters.pi"]
-    },
-    "adapters.codex": {
-      "roots": ["adapters/codex"],
-      "forbidden_imports": ["adapters.claude", "adapters.pi"]
+      "forbidden_imports": ["adapters.pi"]
     },
     "adapters.pi": {
       "roots": ["adapters/pi"],
-      "forbidden_imports": ["adapters.claude", "adapters.codex"]
+      "forbidden_imports": ["adapters.claude"]
     },
     "adapters.git": {
       "roots": ["adapters/git"],
-      "forbidden_imports": ["adapters.claude", "adapters.codex", "adapters.pi", "hooks"]
+      "forbidden_imports": ["adapters.claude", "adapters.pi", "hooks"]
     },
     "adapters.state": {
       "roots": ["adapters/state"],
-      "forbidden_imports": ["adapters.claude", "adapters.codex", "adapters.pi", "hooks"]
+      "forbidden_imports": ["adapters.claude", "adapters.pi", "hooks"]
     },
     "adapters.observer": {
       "roots": ["adapters/observer"],
-      "forbidden_imports": ["adapters.claude", "adapters.codex", "adapters.pi", "adapters.bridge", "hooks"]
+      "forbidden_imports": ["adapters.claude", "adapters.pi", "adapters.bridge", "hooks"]
     },
     "adapters.sandbox": {
       "roots": ["adapters/sandbox"],
-      "forbidden_imports": ["adapters.claude", "adapters.codex", "adapters.pi", "adapters.observer", "adapters.bridge", "hooks"]
+      "forbidden_imports": ["adapters.claude", "adapters.pi", "adapters.observer", "adapters.bridge", "hooks"]
     },
     "adapters.bridge": {
       "roots": ["adapters/bridge.py", "adapters/__init__.py"],
@@ -67,7 +63,7 @@
     }
   },
   "forbidden_cross_host_dependencies": {
-    "host_adapters": ["adapters.claude", "adapters.codex", "adapters.pi"],
+    "host_adapters": ["adapters.claude", "adapters.pi"],
     "rule": "a host adapter must not import another host adapter",
     "reviewed_dynamic_loaders": {
       "adapters/pi/src/runtime-owner.ts": {
@@ -162,8 +158,7 @@
     "protocol": "empirica/v2",
     "required_profile_ids": [
       "claude-code",
-      "pi+pi-subagents-foreground-audit-v1",
-      "codex-cli"
+      "pi+pi-subagents-foreground-audit-v1"
     ]
   },
   "make_target": "empirica-architecture-check",

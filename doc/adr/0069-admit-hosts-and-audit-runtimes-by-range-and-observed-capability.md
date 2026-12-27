@@ -105,3 +105,29 @@ The refusal of every `subagent` action on an unreviewed version protected nothin
 ## Note (2026-11-04): the supported pi-subagents minimum is 0.74.0
 
 The operator raised the minimum of `subagents_compatibility` from `0.50.0` to `0.74.0` (range `>=0.74.0,<1.0.0`; Empirica 7.0.1). The G5-R2 text above records the range as decided then and is not rewritten. Reason: 0.74.0 is the seam between launch contract v2 and v3. Below it the preflight carries `modelCandidates` and there is no `disabledFeatures` and no boolean `workflow`, and about twenty-five releases there were admitted only by observation, never reviewed. The seam now accepts launch contract v3 only (`ACCEPTED_LAUNCH_CONTRACT_VERSIONS` is `[3]`), the v2 branch is removed, and the compat records and captured preflights for 0.50.0 and 0.64.0 are deleted. A release below 0.74.0 is refused at `/empirica` start with `host.subagents_version_unsupported`, naming the range, before any package code of it runs. The inventory parser, the matrix and the generator are unchanged and still work for any reviewed version.
+
+## Amendment (2026-12-27): Codex is removed from both plugins (Empirica 8.0.0, Methodologist 1.0.0)
+
+G10-R1 left the Codex package, adapter, hooks, profile and tests in the tree, dormant, "until a later round removes
+them". This is that round, and it widens to Methodologist: Codex is not a supported host of either plugin.
+
+* **Removed:** the `codex-cli` profile from `host-profiles.json` and its `public-tools.json` entry; the Codex
+  outcomes in `host-boundaries.json`; `plugins/empirica/adapters/codex/`, `hooks/codex.json` and `hooks/codex_hook.py`;
+  both `.codex-plugin/plugin.json` manifests; the Codex marketplace `.agents/plugins/marketplace.json`; the
+  `check-codex` suite and the `validate_codex_*` scripts; the Codex author-view golden and the qualification
+  skill's `codex_negative` row.
+* **Kept, renamed:** Methodologist's stateless MCP server, which Claude Code uses through `.mcp.json`, moved from
+  `adapters/codex/` to `adapters/mcp/`. Its behaviour is unchanged.
+* **The implementation digest changes**, because the Codex transport was a bound root, so installed sandbox
+  qualification must be redone (the 8.0.0 upgrade guide says how).
+* **Superseded text.** Statements about Codex in ADR-0042, 0043, 0049, 0051, 0063, 0065, 0067 and 0068, and the
+  `codex-cli` example profile id above, record what was true when they were written and are not rewritten. Read
+  them as describing no shipped host. The supported hosts are Claude Code and Pi; ADR-0061's list of withdrawn flags
+  is history and is unaffected.
+
+
+## Amendment (2026-12-27): the Claude version range is checked at start where it can be read
+
+Hook payloads still carry no host version, so the hooks admit Claude by observed capability. The empirica-preflight
+gate (ADR-0075) reads `claude --version` where `claude` resolves on the hook's `PATH`, and refuses a start outside
+`>=2.1.278,<2.2.0`. An unreadable version is a warning, not a refusal. The profile id still carries no version.

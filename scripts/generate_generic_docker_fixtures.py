@@ -32,18 +32,20 @@ def fixture() -> dict:
                                  "name=seccomp,profile=builtin"],
         },
         {
-            "name": "desktop-macos-arm64-containerd",
+            "name": "colima-macos-arm64-containerd",
             "host_os": "Darwin", "host_architecture": "arm64",
             "server_os": "linux", "server_architecture": "aarch64",
-            "platform_name": "Docker Desktop", "operating_system": "Docker Desktop",
-            "security_options": ["name=cgroupns", "name=seccomp,profile=builtin"],
+            "platform_name": "Docker Engine - Community", "operating_system": "Ubuntu 24.04.4 LTS",
+            "security_options": ["name=apparmor", "name=seccomp,profile=builtin",
+                                 "name=cgroupns"],
         },
         {
-            "name": "desktop-macos-amd64-classic",
+            "name": "colima-macos-amd64-classic",
             "host_os": "Darwin", "host_architecture": "x86_64",
-            "server_os": "linux", "server_architecture": "amd64",
-            "platform_name": "Docker Desktop", "operating_system": "Docker Desktop",
-            "security_options": ["name=seccomp,profile=default", "name=cgroupns"],
+            "server_os": "linux", "server_architecture": "x86_64",
+            "platform_name": "Docker Engine - Community", "operating_system": "Ubuntu 24.04.4 LTS",
+            "security_options": ["name=apparmor", "name=seccomp,profile=default",
+                                 "name=cgroupns"],
         },
     ]
     for capability in capabilities:
@@ -121,7 +123,7 @@ def fixture() -> dict:
             ],
             "docker_info": [
                 "docker/cli cli/command/system/info.go: dockerInfo{*system.Info; ClientInfo; ServerErrors} is a Go struct; --format executes on it, so `index` fails (\"can't index item of type system.dockerInfo\") and field names differ from JSON keys (CPUCfsQuota vs CpuCfsQuota); {{json .}} marshals it with the Engine-API JSON tags, promoting system.Info keys to the top level",
-                "G17 live Docker Desktop 4.90.0, CLI/Engine 29.7.2, linux/arm64, containerd store: {{json .}} 13045 bytes; OSType, Architecture, OperatingSystem, SecurityOptions, MemoryLimit, SwapLimit and the version projection are the live values; the other json_form keys are representative literals of the same JSON shape"
+                "Live Colima 0.10.3 (vz, Ubuntu 24.04.4 LTS VM), CLI 29.10.2, Engine 29.5.2, linux/arm64, containerd store, 2026-12-27: {{json .}} 9603 bytes; OSType, Architecture, OperatingSystem, SecurityOptions, MemoryLimit, SwapLimit and the version projection are the live values; the other json_form keys are representative literals of the same JSON shape"
             ],
             "generator_independence": "This generator imports no Empirica planner, admission, or runtime module."
         },
@@ -143,18 +145,19 @@ def fixture() -> dict:
         ],
         "docker_info": {
             "json_form": {
-                "ID": "pinned-sample", "Name": "docker-desktop", "ServerVersion": "29.7.2",
+                "ID": "pinned-sample", "Name": "colima", "ServerVersion": "29.5.2",
                 "OSType": "linux", "Architecture": "aarch64",
-                "OperatingSystem": "Docker Desktop",
-                "SecurityOptions": ["name=seccomp,profile=builtin", "name=cgroupns"],
+                "OperatingSystem": "Ubuntu 24.04.4 LTS",
+                "SecurityOptions": ["name=apparmor", "name=seccomp,profile=builtin",
+                                    "name=cgroupns"],
                 "MemoryLimit": True, "SwapLimit": True, "CpuCfsQuota": True,
-                "CPUShares": True, "PidsLimit": True, "NCPU": 8, "MemTotal": 8217473024,
+                "CPUShares": True, "PidsLimit": True, "NCPU": 4, "MemTotal": 6198562816,
                 "CgroupVersion": "2", "CgroupDriver": "cgroupfs",
-                "ClientInfo": {"Version": "29.7.2", "Context": "desktop-linux"},
+                "ClientInfo": {"Version": "29.10.2", "Context": "colima"},
             },
             "version_server_projection": {
-                "Version": "29.7.2", "Os": "linux", "Arch": "arm64",
-                "PlatformName": "Docker Desktop 4.90.0 (238679)"},
+                "Version": "29.5.2", "Os": "linux", "Arch": "arm64",
+                "PlatformName": "Docker Engine - Community"},
             "struct_template_error": "error calling index: can't index item of type system.dockerInfo",
             "struct_template_returncode": 1,
         },

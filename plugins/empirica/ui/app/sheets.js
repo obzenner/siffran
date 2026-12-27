@@ -16,10 +16,10 @@ export class Sheets {
     return s ? { status: s.status, sheet: s.sheet, failure: s.failure } : { status: "idle" };
   }
 
-  /** Ask for `id`'s sheet unless it is here, being asked for, or waiting for its retry. */
+  /** Ask for `id`'s sheet unless it is here, being asked for, waiting for its retry, or missing (only Retry asks again). */
   want(id) {
     const s = this.#states.get(id);
-    if (s && (s.status === "pending" || s.status === "ok" || s.timer !== null || s.due || s.tries > this.o.retries)) return;
+    if (s && (s.status === "pending" || s.status === "ok" || s.failure === "missing" || s.timer !== null || s.due || s.tries > this.o.retries)) return;
     this.#ask(id, s?.tries ?? 0);
   }
 

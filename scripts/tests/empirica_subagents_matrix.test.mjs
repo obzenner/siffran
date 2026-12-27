@@ -186,6 +186,13 @@ test("maskMachineDigests masks the path-bearing digests only, recursively, witho
   assert.equal(input.digest, "a".repeat(64));
 });
 
+test("maskMachineDigests masks the OS user id in a pi-subagents temp path and nothing else of the path", () => {
+  const as = (uid) => ({ artifactsDir: `{{TMPDIR}}/pi-subagents-uid-${uid}/artifacts`, paths: [`{{TMPDIR}}/pi-subagents-uid-${uid}/x.md`] });
+  assert.deepEqual(maskMachineDigests(as(501)), maskMachineDigests(as(502)), "two accounts capture the same fixture");
+  assert.equal(maskMachineDigests(as(501)).artifactsDir, "{{TMPDIR}}/pi-subagents-uid-<uid>/artifacts");
+  assert.notDeepEqual(maskMachineDigests({ dir: "{{TMPDIR}}/a/artifacts" }), maskMachineDigests({ dir: "{{TMPDIR}}/b/artifacts" }));
+});
+
 test("the classifier admits exactly the reviewed surface of every reviewed inventory", () => {
   for (const version of reviewedFrom(profiles).versions) {
     const verdict = classifierVerdict({ version, inventory: loadInventory(version), classify: classifySubagentCall, managementActions: MANAGEMENT_ACTIONS });

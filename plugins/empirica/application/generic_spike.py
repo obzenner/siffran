@@ -33,7 +33,7 @@ class GenericPreparationUnavailable(ValueError):
         super().__init__(reason.value)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericQualifiedBackend:
     backend: str
     profile_id: str
@@ -52,7 +52,7 @@ class GenericQualifiedBackend:
         }
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class LocalImageResolution:
     requested_reference: str
     image_id: str
@@ -65,7 +65,7 @@ class LocalImageResolution:
     backend: GenericQualifiedBackend
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class LocalImageResolutionUnavailable:
     reason: GenericPreparationReason
 
@@ -91,7 +91,7 @@ class NullLocalImageResolver:
         return LocalImageResolutionUnavailable(GenericPreparationReason.MALFORMED_REQUIRED_RESULT)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericExecutionSnapshot:
     basis_id: str
     file_bindings: tuple[FileBinding, ...]
@@ -120,7 +120,7 @@ class GenericExecutionSnapshot:
             raise ValueError("generic snapshot digest differs")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericSealedCapture:
     draft_digest: str
     plan: spike_plan.SealedSpikePlan
@@ -288,7 +288,7 @@ def reobserve_generic_spike(sealed: GenericSealedCapture, workspace: Workspace) 
             == tuple((item.path, item.sha256) for item in sealed.snapshot.file_bindings))
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericHarnessRequest:
     run_id: str
     backend: GenericQualifiedBackend
@@ -308,7 +308,7 @@ class GenericHarnessRequest:
             raise ValueError("generic harness request authority differs")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericStreamFact:
     bytes_seen: int
     sha256: str
@@ -319,7 +319,7 @@ class GenericStreamFact:
         validate_digest256(self.sha256)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericOperationFacts:
     operation_digest: str
     qualification_record_digest: str
@@ -344,7 +344,7 @@ class GenericVerdict(str, Enum):
     FAIL = "FAIL"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericHarnessResult:
     run_id: str
     backend: GenericQualifiedBackend
@@ -395,7 +395,7 @@ SPIKE_FAULT_REASONS = tuple(item.value for item in GenericPreparationReason) + t
     item.value for item in GenericUnavailableReason)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericHarnessUnavailable:
     reason: GenericUnavailableReason
     private_detail: str | None = None

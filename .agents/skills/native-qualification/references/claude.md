@@ -9,6 +9,9 @@
   eight continuations is a host limit, never the plan. Ledger rows: `stop_flag_reset`, `stop_pause_rendering`,
   `stop_unattended_directive`, `stop_host_cap`.
 - Reviewer configuration: see the [operator facts](../../../../doc/governance-operations.md) and the [governance guide](../../../../plugins/empirica/skills/empirica/references/governance.md).
+- `restore_after_compaction`: the Stop hook converges a run with nothing left to do at any turn end, so ask the author to
+  run `sleep 600` after the passing audit; the human presses Esc while it runs, then `/compact`. A sleep that ends on its
+  own ends the turn and converges the run first (Q4).
 - Settings to snapshot and restore: `/model` rewrites `model` in `~/.claude/settings.json`. Settings `env` must reach
   hooks and MCP; the recorded entrypoint is `cli`.
 - Retained admission log: `make empirica-claude-mcp-log-check LOG=/absolute/evidence/claude.debug.log`.

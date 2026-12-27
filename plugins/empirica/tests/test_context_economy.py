@@ -48,7 +48,6 @@ def build_child_event_payload(state: str, *, native_id: str | None = None,
             "result_digest": result_digest}
 
 PROFILE = PI_PROFILE
-CODEX = host_profile_id("codex-cli")
 CLAUDE = CLAUDE_PROFILE
 GRAPH = {"root": "C0", "claims": [{"id": "C0", "text": "supplied uncertainty", "gating": True,
                                    "kind": "ordinary"}], "edges": []}
@@ -183,8 +182,8 @@ class SchemaCompletenessTests(unittest.TestCase):
 
     def test_claude_and_pi_model_schemas_have_no_open_objects(self):
         opened: list[str] = []
-        # Claude/Codex model-facing definitions.
-        for profile in (CLAUDE, CODEX, PROFILE):
+        # Claude and Pi model-facing definitions.
+        for profile in (CLAUDE, PROFILE):
             tools = PublicTools(profile, dispatch=lambda r, p: {
                 "protocol": "empirica/v2", "request_id": r["request_id"],
                 "result": {"type": "Inert", "reason": "no_run"}})
@@ -365,18 +364,18 @@ class AudienceTests(_ServiceHarness):
         self.assertNotIn("structuredContent", leaked)
         self.assertNotIn("presentation", json.dumps(leaked))
 
-    def test_codex_configure_results_stay_public(self):
-        # Codex uses the shared HostGovernance built by the shared MCP server. Its auto and
-        # unavailable results carry no presentation, and a private Fault stays public too.
+    def test_unavailable_configure_results_stay_public(self):
+        # The shared HostGovernance built by the shared MCP server: its auto and unavailable
+        # results carry no presentation, and a private Fault stays public too.
         from adapters.governance import HostGovernance
         self.to_pending()
         view = self.req({"type": "GetRun", "run_id": self.run_id})["run"]
         allow = {"type": "Allow", "converged": False, "run": view}
-        # Unavailable ingress (no elicit) on the Codex profile fails closed without presentation.
-        codex_mediator = HostGovernance(CODEX, elicit=None)
-        self.assertPublic(codex_mediator(allow), "codex unavailable mediation")
+        # Unavailable ingress (no elicit) fails closed without presentation.
+        unavailable = HostGovernance(CLAUDE, elicit=None)
+        self.assertPublic(unavailable(allow), "unavailable mediation")
         # The shared public tool wrapper reprojects a govern result to the author view.
-        tools = PublicTools(CODEX, dispatch=self._observe_dispatch, govern=lambda r: r)
+        tools = PublicTools(CLAUDE, dispatch=self._observe_dispatch, govern=lambda r: r)
         out = tools.call_internal("empirica_observe", {"run_id": self.run_id,
                                              "action": {"kind": "configure_run", "budgets": {"max_passes": 8, "max_spawns": 1, "max_audit_spawns": 2}, "rationale": SIZED_RATIONALE}})
         self.assertFalse(contains_private(out.get("structuredContent", {})))
@@ -435,7 +434,7 @@ class SizeBudgetTests(_ServiceHarness):
 
     Wire-envelope bytes are tracked separately from this ceiling. The MCP wire result carries only
     rendered text; validated JSON is available solely through the test/host-internal inspection
-    path and is not serialized onto Claude/Codex's MCP result.
+    path and is not serialized onto Claude's MCP result.
 
     Measured sizes at authoring (chars of model-visible rendered text):
         pending RunView read           1051
@@ -835,7 +834,7 @@ class DismissalRecoveryTests(_ServiceHarness):
 
 class AuditLaunchViewTests(unittest.TestCase):
     """S4: when an audit is owed the view shows the host's exact auditor launch (the host profile's ``audit_launch``), not
-    ``host: child_reserve``; a host with no launch (Codex) renders the protocol surface unchanged. C5 sizes are measured on
+    ``host: child_reserve``; a host with no launch renders the protocol surface unchanged. C5 sizes are measured on
     the real audit-owed GetRun and report_convergence Block of each host: at authoring (characters) the largest of them is
     reported by ``test_the_audit_owed_views_stay_under_the_ceiling`` failing with its numbers if the ceiling is crossed."""
 
@@ -914,7 +913,6 @@ class AuditLaunchViewTests(unittest.TestCase):
         self.assertEqual(lifecycle._agent_identity(fields), (fields["prompt"], "empirica:empirica-auditor"))
 
     def test_a_host_with_no_launch_renders_without_a_hole(self):
-        self.assertNotIn("audit_launch", _proto.host_profile(host_profile_id("codex-cli")))
         from adapters.author_view import render_surface
         self.assertEqual(render_surface("child.spawn_auditor", None), "host: child_reserve")
         self.assertEqual(render_surface("child.spawn_auditor", ""), "host: child_reserve")
@@ -1928,7 +1926,7 @@ class ReferenceCleanupTests(unittest.TestCase):
     def test_the_hosts_doc_links_the_operations_doc_beside_the_host_ranges(self):
         hosts = (self.ROOT / "doc/hosts.md").read_text(encoding="utf-8")
         self.assertEqual(hosts.count("](governance-operations.md)"), 1)
-        self.assertLess(hosts.index("](governance-operations.md)"), hosts.index("## Empirica 7 spike authority"),
+        self.assertLess(hosts.index("](governance-operations.md)"), hosts.index("## Empirica 8 spike authority"),
                         "linked in the opening supported-surfaces block")
 
     def test_the_operator_facts_moved_to_the_operations_doc(self):

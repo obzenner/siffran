@@ -13,9 +13,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Mapping
 
-import jsonschema
-from referencing import Registry, Resource
-
+from core import json_schema
 from core.canonical import CONTRACT_DIGEST_PLACEHOLDER, canonical_digest, replace_string_values
 from core.evaluation import ContractView
 from .history_records import POLICY_INPUT_KEYS
@@ -29,17 +27,13 @@ _V2 = Path(__file__).resolve().parents[1] / "vendor/contracts/empirica/v2"
 _PUBLIC_CONTRACT = json.loads((_V2 / "public-contract.json").read_text(encoding="utf-8"))
 _REQUEST_SCHEMA = json.loads((_V2 / "request.schema.json").read_text(encoding="utf-8"))
 _RESPONSE_SCHEMA = json.loads((_V2 / "response.schema.json").read_text(encoding="utf-8"))
-_PUBLIC_CONTRACT_SCHEMA = json.loads(
-    (_V2 / "public-contract.schema.json").read_text(encoding="utf-8"))
-_SCHEMA_REGISTRY = Registry().with_resource(
-    _PUBLIC_CONTRACT_SCHEMA["$id"], Resource.from_contents(_PUBLIC_CONTRACT_SCHEMA))
 _STATE_SCHEMA = json.loads((_V2 / "state.schema.json").read_text(encoding="utf-8"))
 _HOST_PROFILES = json.loads((_V2 / "host-profiles.json").read_text(encoding="utf-8"))
-# The static contract documents a caller can validate against, with the registry each one needs.
+# The static contract documents a caller can validate against. Each refers only to its own ``$defs``.
 _SCHEMA_DOCUMENTS = {
-    "request": (_REQUEST_SCHEMA, None),
-    "response": (_RESPONSE_SCHEMA, _SCHEMA_REGISTRY),
-    "state": (_STATE_SCHEMA, None),
+    "request": _REQUEST_SCHEMA,
+    "response": _RESPONSE_SCHEMA,
+    "state": _STATE_SCHEMA,
 }
 _PROTOCOL = _PUBLIC_CONTRACT["protocol"]
 _STATE_SCHEMA_ID = _STATE_SCHEMA["properties"]["state_schema"]["const"]
@@ -174,11 +168,6 @@ def state_schema() -> Mapping[str, Any]:
     return MappingProxyType(_STATE_SCHEMA)
 
 
-def schema_registry() -> Registry:
-    """Return the immutable referencing registry used by schema validators."""
-    return _SCHEMA_REGISTRY
-
-
 def state_schema_id() -> str:
     """Return the canonical persisted-state schema identifier."""
     return _STATE_SCHEMA_ID
@@ -255,17 +244,14 @@ def response_schema_defs() -> dict[str, dict]:
 def schema_validator(document: str, definition: str | None = None):
     """Return the process-wide validator for a contract document, or for one of its ``$defs``.
 
-    The documents are static, so each schema is checked against its metaschema once, here, and the
-    validator is reused. (``jsonschema.validate`` re-checks the schema on every call, which cost
-    about 60 ms per request, state decode and response.)
+    The documents are static, so each schema is checked against the supported vocabulary once, here
+    (``core.json_schema``, standard library only), and the validator is reused.
     """
-    schema, registry = _SCHEMA_DOCUMENTS[document]
+    schema = _SCHEMA_DOCUMENTS[document]
     if definition is not None:
-        schema = {"$schema": schema.get("$schema", "https://json-schema.org/draft/2020-12/schema"),
+        schema = {"$schema": schema.get("$schema", json_schema.DRAFT_2020_12),
                   "$defs": schema.get("$defs", {}), "$ref": f"#/$defs/{definition}"}
-    cls = jsonschema.validators.validator_for(schema)
-    cls.check_schema(schema)
-    return cls(schema) if registry is None else cls(schema, registry=registry)
+    return json_schema.Validator(schema)
 
 
 def validate_public_result(result: object) -> bool:
@@ -273,7 +259,7 @@ def validate_public_result(result: object) -> bool:
     envelope = {"protocol": _PROTOCOL, "request_id": "author-view", "result": result}
     try:
         schema_validator("response").validate(envelope)
-    except (jsonschema.ValidationError, TypeError):
+    except (json_schema.ValidationError, TypeError):
         return False
     return True
 
@@ -339,7 +325,7 @@ def validate_private_governance_response(response: object) -> bool:
     """
     try:
         schema_validator("response", "privateGovernanceResponse").validate(response)
-    except (jsonschema.ValidationError, TypeError):
+    except (json_schema.ValidationError, TypeError):
         return False
     return True
 
@@ -356,7 +342,7 @@ def validate_private_evidence_response(response: object) -> bool:
     """
     try:
         schema_validator("response", "privateEvidenceResponse").validate(response)
-    except (jsonschema.ValidationError, TypeError):
+    except (json_schema.ValidationError, TypeError):
         return False
     return True
 
@@ -367,12 +353,12 @@ def validate_trusted_payload(name: str, payload: object) -> bool:
         return False
     try:
         schema_validator("request", name).validate(payload)
-    except jsonschema.ValidationError:
+    except json_schema.ValidationError:
         return False
     return True
 
 
-def _deepest(error: jsonschema.ValidationError) -> jsonschema.ValidationError:
+def _deepest(error: json_schema.ValidationError) -> json_schema.ValidationError:
     """Descend through ``oneOf``/``anyOf``/``allOf`` sub-errors to the most informative failure.
 
     A ``const`` mismatch usually means "a different envelope alternative" (for example
@@ -385,7 +371,7 @@ def _deepest(error: jsonschema.ValidationError) -> jsonschema.ValidationError:
     return error
 
 
-def _validation_pointer(error: jsonschema.ValidationError) -> str:
+def _validation_pointer(error: json_schema.ValidationError) -> str:
     """Return an RFC 6901 pointer without including any instance value."""
     escaped = (str(part).replace("~", "~0").replace("/", "~1")
                for part in error.absolute_path)
@@ -404,7 +390,7 @@ def dispatch_request(raw, handler):
     """
     try:
         schema_validator("request").validate(raw)
-    except jsonschema.ValidationError:
+    except json_schema.ValidationError:
         return _fault("invalid_request", _safe_request_id(raw))
     request_id = raw["request_id"]
     try:
@@ -414,7 +400,7 @@ def dispatch_request(raw, handler):
         return _fault("unavailable", request_id)
     try:
         schema_validator("response").validate(resp)
-    except jsonschema.ValidationError as exc:
+    except json_schema.ValidationError as exc:
         failed = _deepest(exc)
         _LOGGER.warning("response validation failed pointer=%s validator=%s",
                         _validation_pointer(failed), failed.validator)

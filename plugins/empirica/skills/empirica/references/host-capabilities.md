@@ -1,4 +1,4 @@
-# Host capability preflight
+# Host capabilities
 
 Read this file only after the `investigate` witness is admitted and a capability failure needs
 diagnosis. Capability claims come from the registered profile, its qualified compatibility range,
@@ -10,6 +10,13 @@ The registered host profile defines the required surfaces, and Pi's start refusa
 reasons name what is missing. Dated-snapshot
 simulated tests do not establish installed support. Hosted WebSearch may be invisible to
 `PreToolUse`; that sensor gap never proves research ordering.
+
+## Machine readiness
+
+`/empirica` starts a run only on a machine that passes the `empirica-preflight` skill's check: the Python floor, the
+runtime, the host version, the MCP server (Claude), the state home, git and the project's work tree, the qualified spike
+sandbox for the run's profile with its journals, and an auditor distinct from the author. A refused start
+names the failed checks; the skill prints each with its fix. Applying a fix is the user's decision.
 
 ## Fail-closed project identity boundary
 
