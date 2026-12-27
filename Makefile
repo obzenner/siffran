@@ -868,7 +868,7 @@ ui-shots: ## About ten deterministic PNGs of the demo (fixed clock, no motion, b
 ui-build: ui-vendor ui-css ui-contrast check-ui ui-browser ## Rebuild everything the UI ships, then check it (needs the toolchain and Chrome)
 
 .PHONY: readme-image
-readme-image: ## Write README's picture of the Universe: doc/images/universe-{dark,light}.png, the generated demo store (300 runs, --clean: no unread run or unnamed project) as of a fixed instant in UTC, no motion, 1600x1000 at DPR 1.5 (ui-shots' machinery; the same inputs give the same bytes; needs Chrome)
+readme-image: ## Write README's pictures: doc/images/{universe,mission-control,run}-{dark,light}.png (the Universe; Mission control; a run waiting on a human open in its sheet), the generated demo store (300 runs, --clean: no unread run or unnamed project) as of a fixed instant in UTC, no motion, 1600x1000 at DPR 1.5 (ui-shots' machinery; the same inputs give the same bytes; needs Chrome)
 	cd $(EMPIRICA_UI) && MODE=readme OUT="$(CURDIR)/doc/images" node tests/browser.journeys.mjs
 
 .PHONY: ui-dev ui-look

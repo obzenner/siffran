@@ -10,8 +10,8 @@
 //     and a zoom's frames, and what only many runs have (a calendar of many project-days, a list longer than a page).
 //   MODE=shots OUT=<dir>  (make ui-shots)   about ten deterministic PNGs of the demo: a fixed clock, no motion, both
 //     schemes, written outside the repository, with their sha256.
-//   MODE=readme OUT=<dir>  (make readme-image)   the README's picture: the Universe of the generated demo store at
-//     README_N runs as of the same fixed instant, clean (no unread run, no unnamed project: only here), in UTC, no sheet open, both schemes, README_SIZE at README_DPR (the
+//   MODE=readme OUT=<dir>  (make readme-image)   the README's pictures: the Universe, Mission control and a run sheet of the generated demo store at
+//     README_N runs as of the same fixed instant, clean (no unread run, no unnamed project: only here), in UTC, both schemes, README_SIZE at README_DPR (the
 //     shots' machinery: the same session, clock and stillness); the same inputs give the same bytes.
 // Each journey states how many clicks it may take; typing is not a click. Every number the page shows is compared with
 // the observer's own answer. One line per check; exits 1 on any failure.
@@ -991,21 +991,37 @@ async function shots() {
   console.log(`pictures in ${out}`);
 }
 
-// ---- R · the README's picture (make readme-image): the Universe at the store's zoom, no sheet, both schemes ------------------
+// ---- R · the README's pictures (make readme-image): the Universe at the store's zoom, Mission control, and a run waiting on
+// a human open in its sheet beside Mission control (the first under Needs a human: the store is frozen, so always the same run),
+// both schemes ------------------
+const README_SHOTS = ["universe", "mission-control", "run"];
 async function readme() {
   if (!process.env.OUT) throw new Error("OUT=<dir>: where the README's pictures go");
   const out = path.resolve(process.env.OUT), crypto = await import("node:crypto");
   fs.mkdirSync(out, { recursive: true });
   for (const scheme of SCHEMES.slice().reverse()) {
-    await session({ name: "readme", base: BIG, data: "store" }, README_SIZE, async (A) => {
-      await A.go(""); await A.P.sleep(900);
-      const shown = await A.E(`({ islands: document.querySelectorAll("[data-island-label]").length, callouts: document.querySelectorAll("[data-callout]").length, chips: document.querySelectorAll("[data-hl]").length, sheet: document.body.hasAttribute("data-sheet") })`);
-      check(`readme ${scheme}: the Universe with its islands, at most ${catalogue.universe.callouts} callouts and the chips, no sheet`, shown.islands > 1 && shown.callouts >= 1 && shown.callouts <= catalogue.universe.callouts && shown.chips > 0 && !shown.sheet, shown);
-      const file = path.join(out, `universe-${scheme}.png`);
-      await A.P.shot(file);
-      const sum = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16);
-      check(`readme ${path.basename(file)} ${fs.statSync(file).size} bytes ${sum}`, fs.statSync(file).size > 1000, fs.statSync(file).size);
-    }, { scheme, clock: FROZEN, still: true, tz: "UTC", dpr: README_DPR });
+    for (const name of README_SHOTS) {
+      await session({ name: "readme", base: BIG, data: "store" }, README_SIZE, async (A) => {
+        if (name === "universe") {
+          await A.go(""); await A.P.sleep(900);
+          const shown = await A.E(`({ islands: document.querySelectorAll("[data-island-label]").length, callouts: document.querySelectorAll("[data-callout]").length, chips: document.querySelectorAll("[data-hl]").length, sheet: document.body.hasAttribute("data-sheet") })`);
+          check(`readme ${scheme}: the Universe with its islands, at most ${catalogue.universe.callouts} callouts and the chips, no sheet`, shown.islands > 1 && shown.callouts >= 1 && shown.callouts <= catalogue.universe.callouts && shown.chips > 0 && !shown.sheet, shown);
+        } else {
+          await A.go("&view=inbox"); await A.P.sleep(900);
+          const id = await A.E(`document.querySelector("[data-run]")?.dataset.run ?? null`);
+          check(`readme ${scheme}: Mission control lists runs`, Boolean(id), id);
+          if (name === "run") {
+            await A.go(`&view=inbox&run=${id}`); await A.P.sleep(900);
+            const shown = await A.E(`({ sheet: document.querySelectorAll("ev-sheet h1").length, now: document.querySelectorAll("ev-sheet section, ev-sheet details").length })`);
+            check(`readme ${scheme}: the run's sheet is open beside the list`, shown.sheet === 1 && shown.now > 0, shown);
+          }
+        }
+        const file = path.join(out, `${name}-${scheme}.png`);
+        await A.P.shot(file);
+        const sum = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16);
+        check(`readme ${path.basename(file)} ${fs.statSync(file).size} bytes ${sum}`, fs.statSync(file).size > 1000, fs.statSync(file).size);
+      }, { scheme, clock: FROZEN, still: true, tz: "UTC", dpr: README_DPR });
+    }
   }
   console.log(`pictures in ${out}`);
 }

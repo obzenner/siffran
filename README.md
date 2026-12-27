@@ -46,6 +46,22 @@ host-shell fallback. Any tool can be the argv; every limit an agent sees is the 
 - `/think <intent>` runs a Methodologist reasoning workflow.
 - The read-only observer shows your runs: `/empirica:ui` on Claude Code, `/empirica-ui` on Pi, or `make ui` from a checkout.
 
+**Mission control** lists every run by standing, with the runs that need a human first:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="doc/images/mission-control-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="doc/images/mission-control-light.png">
+  <img src="doc/images/mission-control-light.png" width="800" alt="Mission control on the same demo store: on the left the runs by standing and each project with how many are waiting and a bar of its standings; in the middle the period's counts, a 60-day calendar of runs per project, then the runs that need a human, each with its goal, what a human is asked, how many of its claims are approved, its project and host.">
+</picture>
+
+A run opens as a document beside the list: what it is waiting for, its audit, and its claims with their sources:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="doc/images/run-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="doc/images/run-light.png">
+  <img src="doc/images/run-light.png" width="800" alt="A run waiting on a human, open beside Mission control: where it is (project, attempt, claims approved, last change), its goal as the heading, a Now section saying a human must approve its configuration and that an independent audit is owed, then its audit, its claims as a support graph, dropped claims, human decisions, attempts and history.">
+</picture>
+
 See the [Empirica skill](plugins/empirica/skills/empirica/SKILL.md) for how a run works.
 
 ## Plugins
