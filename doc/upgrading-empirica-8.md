@@ -45,12 +45,16 @@ installation applies to runs started after it.
 
 On macOS the qualified authority must be a Colima profile socket in the operator's own home
 (`~/.colima/<profile>/docker.sock`, with Docker context `colima` for the default profile and
-`colima-<profile>` for any other), serving a genuine Docker
-Engine. Qualification refuses Docker Desktop by its server identity and by its socket, including Docker
+`colima-<profile>` for any other), serving a genuine Docker Engine. Qualification refuses Docker Desktop by its server identity and by its socket, including Docker
 Desktop reached through a Colima-named socket. Linux rootful and rootless Docker Engine are unchanged.
 
 To move a Mac from Docker Desktop:
 
+0. **Before upgrading, let every spike running against Docker Desktop finish.** An unfinished spike operation
+   from an older build is recovered by the new build only on the same endpoint, and 8.0.0 refuses Docker
+   Desktop's, so Empirica cannot recover it. If one is left, resolve it by the exact-ID operator procedure in
+   the [support contract](../contracts/empirica-docker-spike/v1/README.md). Unfinished operations on Colima
+   or Linux are recovered as before.
 1. Install Colima and a Docker CLI, start a Colima profile and select its context (`docker context use colima`).
    Empirica does none of this: it never installs, starts, switches or repairs Docker.
 2. Make the image your probes use available in that engine (`docker pull …`). Images in Docker Desktop's
