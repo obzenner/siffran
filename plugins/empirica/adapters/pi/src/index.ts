@@ -21,7 +21,7 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { isTerminalBatch, type Dispatch, type EvaluateIntent, type HostFailure, type InvocationProvenance, type Request, type Response, type RunSelector } from "./contract.ts";
 import { assertResponse } from "./guard.ts";
-import { scriptReadinessGate, type ReadinessGate } from "./readiness-gate.ts";
+import { READINESS_ADVICE, scriptReadinessGate, type ReadinessGate } from "./readiness-gate.ts";
 import type { RetrievalKind } from "./audit-retrieval.ts";
 import { canPresent, confirmEvidence, sessionLocator, evidenceConfirmationWait, evidenceHostFailure, observeSurface } from "./evidence-ui.ts";
 import { govern, governanceTimeout, piGovernanceContext, refreshGovernance, settlementNotice } from "./governance-ui.ts";
@@ -294,7 +294,7 @@ export interface EmpiricaPiDeps {
   resolveAuditContract?: AuditContractResolver;
   /** File-system reads for owner resolution (default: the real file system). */
   ownerIo?: OwnerIo;
-  /** Machine readiness before a run is created (default: the empirica-preflight skill's script, ADR-0075); `null` is ready. */
+  /** Machine readiness before a run is created (default: the empirica-preflight skill's script, ADR-0075). */
   readiness?: ReadinessGate;
   /** Pi's own version as the host reports it (default: ``VERSION`` exported by ``@earendil-works/pi-coding-agent``); anything unreadable is refused. */
   hostVersion?: () => unknown | Promise<unknown>;
@@ -893,10 +893,16 @@ export function createEmpiricaExtension(deps: EmpiricaPiDeps) {
         // The machine must be able to finish a run, spikes included, before one is created (ADR-0075). A start the core
         // refuses anyway (no goal) keeps the core's own reason.
         if (goal.trim()) {
-          const notReady = await readiness(ctx.cwd);
-          if (notReady !== null) {
-            say(ctx, diagnostics, `/empirica not started: ${notReady}`, "error");
+          const ready = await readiness(ctx.cwd);
+          if (ready.refusal !== null) {
+            say(ctx, diagnostics, `/empirica not started: ${ready.refusal}`, "error");
             return;
+          }
+          if (ready.warnings.length) {
+            // A warning never fails the command: without a UI it is written as information.
+            const shown = ctx.hasUI === false || ctx.mode === "print" || ctx.mode === "json";
+            const notice = `Empirica readiness warnings: ${ready.warnings.join("; ")}. ${READINESS_ADVICE}`;
+            say(ctx, diagnostics, shown ? `warning: ${notice}` : notice, shown ? "info" : "warning");
           }
         }
         try {

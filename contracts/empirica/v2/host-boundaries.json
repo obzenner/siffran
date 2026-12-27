@@ -913,13 +913,15 @@
       ],
       "setup": "Claude/Pi, no run, a machine that fails the empirica-preflight check",
       "action": "`/empirica <goal>` typed by the human",
-      "expected": "C: block \"Empirica did not start: this machine is not ready (…)\", no StartRun. P: notify \"/empirica not started: …\", no StartRun, no handle, no kickoff; print/JSON exit 1. An empty goal keeps the core's refusal. No verdict, a timeout or a missing interpreter refuses too.",
+      "expected": "C: block \"Empirica did not start: this machine is not ready (…)\", no StartRun. P: notify \"/empirica not started: …\", no StartRun, no handle, no kickoff; print/JSON exit 1. An empty goal keeps the core's refusal. No verdict, one not exactly shaped, a timeout or a missing interpreter refuses too. On a start that is allowed, the verdict's warnings are shown (C: `systemMessage` and the author's context; P: a warning notice, information without a UI).",
       "covered_by": [
         "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_a_failed_preflight_refuses_before_any_run_is_created",
-        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_no_verdict_a_timeout_or_a_missing_interpreter_refuses",
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_no_verdict_a_malformed_one_a_timeout_or_a_missing_interpreter_refuses",
         "plugins/empirica/adapters/pi/test/gate.test.ts::INVARIANT (ADR-0075): /empirica creates no run on a machine the readiness gate refuses, in every mode",
-        "plugins/empirica/adapters/pi/test/readiness-gate.test.ts::no verdict, a malformed one, or a non-boolean ok refuses",
-        "plugins/empirica/tests/test_preflight_skill.py::test_without_a_record_the_gate_runs_every_check_records_and_refuses_on_a_failure"
+        "plugins/empirica/adapters/pi/test/readiness-gate.test.ts::no verdict, or one not exactly shaped, refuses",
+        "plugins/empirica/tests/test_preflight_skill.py::test_without_a_record_the_gate_runs_every_check_records_and_refuses_on_a_failure",
+        "plugins/empirica/adapters/claude/tests/test_activation_lifecycle.py::test_warnings_reach_the_user_and_the_author_when_the_run_starts",
+        "plugins/empirica/adapters/pi/test/gate.test.ts::readiness warnings are shown when the run starts and never fail a print-mode exit"
       ],
       "ledger_rows": [
         "machine_ready"

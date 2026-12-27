@@ -57,10 +57,12 @@ every check and its record. Each host makes one call to it before `StartRun`:
 - Claude, from `run_start_main` (`adapters/claude/lifecycle.py`, `_preflight_gate`);
 - Pi, from `/empirica` after its own refusals (`adapters/pi/src/readiness-gate.ts`).
 
-The call is `preflight.py --gate --host <host>`, which prints one JSON verdict. Only `"ok": true` starts the run. A
-failed check, no or malformed verdict, a timeout (22 s; the Claude hook's limit is 30 s) or a missing interpreter all
-refuse the start. The refusal names up to three failed checks and the skill. An empty goal skips the gate, so it keeps
-the core's own refusal.
+The call is `preflight.py --gate --host <host>`, which prints one JSON verdict of exactly `ok`, `reused`, `failed` and
+`warnings`. Only an exactly shaped verdict with `ok` true starts the run. A failed check, no verdict or one not exactly
+shaped, a timeout (22 s; the Claude hook's limit is 30 s) or a missing interpreter all refuse the start. The refusal
+names up to three failed checks and the skill. On a start that goes ahead the verdict's warnings are shown: on Claude
+as the hook's `systemMessage` and in the author's context, on Pi as a warning notice (information without a UI, so it
+never fails the exit). An empty goal skips the gate, so it keeps the core's own refusal.
 
 The checks:
 - **The interpreter and the runtime:** the Python floor, and that the runtime imports on the standard library
@@ -73,21 +75,22 @@ The checks:
 - **The state home** is writable, with free space.
 - **git 2.31 or newer.**
 - **The project** is a git work tree the knowledge store can use (`EMPIRICA_REPO_DIR`, else the working directory),
-  with the state home outside it.
+  found the way `identity_anchor` and the artifact store find it.
 - **Spikes:**
   - The sandbox for the run's own profile (`EMPIRICA_SPIKE_PROFILE`, default isolated) must resolve through
     `GenericAuthorityResolver`. The failure is classified by the resolver step that raised.
   - The other profile is a WARN only when it is qualified but broken.
-  - Unfinished journals of another Docker endpoint, or journals that cannot be read, fail. Readable ones of this
-    endpoint warn.
+  - Journals are read under the runtime lock, as the harness reads them, because reading one can repair an
+    interrupted write. Unfinished journals of another Docker endpoint, or journals that cannot be read, fail. Readable
+    ones of this endpoint warn. A lock held by a running spike warns, and its journals are checked at the next start.
   - A missing qualification image warns.
 - **The auditor,** on Claude, when the start's payload names the author:
   - The spawn gate's `_auditor_alias` choice, excluding the author's exact identity as the core does. A start where
     the spawn would be denied is refused.
   - Fable as the chosen auditor warns.
 
-A passing run writes `$EMPIRICA_HOME/preflight/<host>.json`. The record is reused for at most 7 days while its
-fingerprint holds. The fingerprint covers:
+Every full check writes `$EMPIRICA_HOME/preflight/<host>.json`. Only a passing record is reused, for at most 7 days
+while its fingerprint holds. The fingerprint covers:
 - the plugin version and implementation digest;
 - the interpreter and its version;
 - the state home;
@@ -96,15 +99,19 @@ fingerprint holds. The fingerprint covers:
 - the sandbox pointers.
 
 On reuse the gate still runs the checks that can change without touching the fingerprint: the project, the spike
-authority and journals, and the auditor. A stopped engine therefore refuses even with a fresh record.
+authority and journals, and the auditor. A stopped engine therefore refuses even with a fresh record. A full check runs
+these live checks first, so Docker is never starved by the slower host probes. Every child process takes its timeout
+from one 18 s deadline.
 
 `adapters/claude/preflight.py` and `make doctor` are removed. `make empirica-preflight` runs the skill on the
 `python3` hooks use.
 
 ### Consequences
 
-- Good, because the failures the three qualifications met are now refusals at the start, each with its fix. The
-  operator sees them before approving a budget.
+- Good, because the failures the three qualifications met are now found at the start, each with its fix, before the
+  operator approves a budget. A missing sandbox, a record for another build and an old interpreter are refusals.
+- Bad, because an auditor model the plan cannot serve stays a warning. Whether an account can serve a model cannot be
+  known without a paid call, so the gate names the risk and the fix instead of refusing.
 - Good, because the Claude version range is now checked where it can be read. HX-ADM-01 changes accordingly.
 - Good, because a check reuses the owning code, so it cannot pass where the runtime would refuse.
 - Bad, because every machine needs a qualified spike sandbox before its first run. Under ADR-0071 a missing authority

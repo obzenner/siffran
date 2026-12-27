@@ -306,12 +306,32 @@ PREFLIGHT_TIMEOUT_SECONDS = 22
 PREFLIGHT_ADVICE = "Run /empirica:empirica-preflight for the fixes."
 
 
-def _preflight_gate(payload: Mapping[str, object]) -> str | None:
-    """``None`` when the machine is ready, else why ``/empirica`` must not start.
+VERDICT_KEYS = frozenset({"ok", "reused", "failed", "warnings"})
+VERDICT_CHECK_KEYS = frozenset({"id", "status", "detail", "fix"})
 
-    The checks and their record belong to the preflight skill's script, run here as a child so they never join the
-    adapter's import closure. A missing, failing, slow or unreadable verdict refuses the start: a run is never opened on a
-    machine that cannot finish it. The core still decides every spike and audit; this only refuses to begin."""
+
+@dataclass(frozen=True)
+class Readiness:
+    """The start's readiness: ``refusal`` is ``None`` when the machine is ready; ``warnings`` are shown either way."""
+    refusal: str | None
+    warnings: tuple[str, ...] = ()
+
+
+def _verdict_checks(value: object) -> tuple[Mapping[str, str], ...] | None:
+    if type(value) is not list or not all(
+            type(item) is dict and set(item) == VERDICT_CHECK_KEYS and all(type(item[key]) is str for key in item)
+            for item in value):
+        return None
+    return tuple(value)
+
+
+def _preflight_gate(payload: Mapping[str, object]) -> Readiness:
+    """Whether ``/empirica`` may start on this machine (ADR-0075).
+
+    The checks and their record belong to the empirica-preflight skill's script, run here as a child so they never join
+    the adapter's import closure. Only an exactly shaped verdict with ``ok`` true starts the run; a failing, slow, missing
+    or malformed verdict refuses it, so a run is never opened on a machine that cannot finish it. The core still decides
+    every spike and audit; this only refuses to begin."""
     command = [sys.executable, str(PREFLIGHT_SCRIPT), "--gate", "--host", "claude"]
     model = _main_model(payload)
     if model:
@@ -322,20 +342,23 @@ def _preflight_gate(payload: Mapping[str, object]) -> str | None:
     try:
         proc = subprocess.run(command, capture_output=True, text=True, timeout=PREFLIGHT_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired:
-        return f"the preflight check did not finish in {PREFLIGHT_TIMEOUT_SECONDS} s. {PREFLIGHT_ADVICE}"
+        return Readiness(f"the readiness check did not finish in {PREFLIGHT_TIMEOUT_SECONDS} s. {PREFLIGHT_ADVICE}")
     except OSError as exc:
-        return f"the preflight check could not run ({exc}). {PREFLIGHT_ADVICE}"
+        return Readiness(f"the readiness check could not run ({exc}). {PREFLIGHT_ADVICE}")
     try:
         verdict = json.loads((proc.stdout.strip().splitlines() or [""])[-1])
     except ValueError:
         verdict = None
-    if not isinstance(verdict, dict) or not isinstance(verdict.get("ok"), bool):
-        return f"the preflight check gave no verdict. {PREFLIGHT_ADVICE}"
+    failed = _verdict_checks(verdict.get("failed")) if type(verdict) is dict else None
+    warned = _verdict_checks(verdict.get("warnings")) if type(verdict) is dict else None
+    if (type(verdict) is not dict or set(verdict) != VERDICT_KEYS or type(verdict["ok"]) is not bool
+            or type(verdict["reused"]) is not bool or failed is None or warned is None or verdict["ok"] is bool(failed)):
+        return Readiness(f"the readiness check gave no verdict. {PREFLIGHT_ADVICE}")
+    warnings = tuple(f"{item['id']}: {item['detail']}" for item in warned)
     if verdict["ok"]:
-        return None
-    failed = [item for item in verdict.get("failed", []) if isinstance(item, dict)]
-    named = "; ".join(f"{item.get('id')}: {item.get('detail')}" for item in failed[:3]) or "a check failed"
-    return f"this machine is not ready ({named}). {PREFLIGHT_ADVICE}"
+        return Readiness(None, warnings)
+    named = "; ".join(f"{item['id']}: {item['detail']}" for item in failed[:3])
+    return Readiness(f"this machine is not ready ({named}). {PREFLIGHT_ADVICE}", warnings)
 
 
 def run_start_main() -> int:
@@ -347,9 +370,9 @@ def run_start_main() -> int:
             _emit_start_block("unknown flags: " + " ".join(invocation.unknown_flags))
             return 0
         # A start the core refuses anyway (no goal) keeps the core's own reason; every other start meets the gate first.
-        not_ready = _preflight_gate(payload) if invocation.goal.strip() else None
-        if not_ready is not None:
-            _emit_start_block(not_ready)
+        readiness = _preflight_gate(payload) if invocation.goal.strip() else Readiness(None)
+        if readiness.refusal is not None:
+            _emit_start_block(readiness.refusal)
             return 0
         try:
             response = dispatch_start_run(payload)
@@ -374,8 +397,12 @@ def run_start_main() -> int:
                 "evidence that waits on a human and, after the bound audit, decides the "
                 "run. Never submit trusted ingress."
             )
-            json.dump({"hookSpecificOutput": {"hookEventName": "UserPromptExpansion",
-                                              "additionalContext": context}}, sys.stdout)
+            output: dict = {"hookSpecificOutput": {"hookEventName": "UserPromptExpansion", "additionalContext": context}}
+            if readiness.warnings:
+                notice = "Empirica readiness warnings: " + "; ".join(readiness.warnings) + ". " + PREFLIGHT_ADVICE
+                output["systemMessage"] = notice
+                output["hookSpecificOutput"]["additionalContext"] = context + " " + notice + " Tell the user."
+            json.dump(output, sys.stdout)
             sys.stdout.write("\n")
         else:
             _emit_start_block("internal error")

@@ -17,6 +17,7 @@ forged or stale record grants nothing. It writes only its record (and a probe be
 from __future__ import annotations
 
 import argparse
+import re
 import hashlib
 import json
 import os
@@ -46,6 +47,7 @@ CLAUDE_MODEL_FIELD = (2, 1, 345)  # the hook payload names the author model from
 MIN_FREE_BYTES = 1 << 30
 DEADLINE_SECONDS = 18.0  # the gate's child is killed at 22 s; the Claude hook's own limit is 30 s
 PROFILE_SECONDS = 6.0
+LOCK_WAIT_SECONDS = 0.5
 HOSTS = ("claude", "pi")
 PUBLIC_TOOLS = ("empirica_read", "empirica_observe", "report_convergence")
 MCP_PROTOCOL = "2025-11-25"
@@ -71,14 +73,17 @@ def check(check_id: str, status: str, detail: str, fix: str = "") -> dict:
     return {"id": check_id, "status": status, "detail": detail, "fix": fix}
 
 
-def _numbers(text: str):
-    digits = []
-    for token in text.replace("v", " ").split():
-        parts = token.split(".")
-        if len(parts) >= 2 and all(part.isdigit() for part in parts[:3]):
-            digits = [int(part) for part in parts[:3]]
-            break
-    return tuple(digits + [0] * (3 - len(digits))) if digits else None
+_SEMVER = re.compile(r"(?<![0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?![0-9.])")
+
+
+def _semver(text: str):
+    """The first exact ``MAJOR.MINOR.PATCH`` a host prints (``2.1.358 (Claude Code)``, ``git version 2.54.0``, ``v22.6.0``)."""
+    match = _SEMVER.search(text or "")
+    return match.group(1) if match else None
+
+
+def _numbers(version):
+    return tuple(int(part) for part in version.split(".")) if version else None
 
 
 def _dotted(value) -> str:
@@ -126,8 +131,9 @@ def plugin_version():
         manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    version = manifest.get("version") if isinstance(manifest, dict) else None
-    return version if isinstance(version, str) else None
+    if type(manifest) is not dict or type(manifest.get("version")) is not str:
+        return None
+    return manifest["version"]
 
 
 def implementation_digest():
@@ -151,10 +157,10 @@ def check_plugin() -> dict:
 
 
 def _host_range(host: str):
-    document = json.loads((PLUGIN / "vendor/contracts/empirica/v2/host-profiles.json").read_text(encoding="utf-8"))
-    host_id = "claude-code" if host == "claude" else "pi"
-    (profile,) = [item for item in document["profiles"] if item["host_id"] == host_id]
-    return _numbers(profile["compatibility"]["minimum"]), _numbers(profile["compatibility"]["maximum_exclusive"])
+    """The host's supported interval, from its one reviewed profile (``application.protocol``)."""
+    from application import protocol
+    compatibility = protocol.host_profile(protocol.host_profile_id("claude-code" if host == "claude" else "pi"))["compatibility"]
+    return compatibility["minimum"], compatibility["maximum_exclusive"]
 
 
 def host_binary(host: str):
@@ -163,39 +169,40 @@ def host_binary(host: str):
 
 
 def check_host_version(host: str, deadline: Deadline) -> dict:
+    from application.host_runtime import in_range
     name = "claude" if host == "claude" else "pi"
     low, high = _host_range(host)
-    wanted = f">={_dotted(low)},<{_dotted(high)}"
+    wanted = f">={low},<{high}"
     binary = host_binary(host)
     if binary is None:
         return check("host_version", "WARN", f"`{name}` is not on this PATH, so its version is unread (supported {wanted})",
                      f"run the preflight where `{name}` resolves")
-    proc = _run([binary, "--version"], deadline, 5.0)
-    version = _numbers(proc.stdout + proc.stderr) if proc is not None else None
+    proc = _run([binary, "--version"], deadline, 3.0)
+    version = _semver(proc.stdout + proc.stderr) if proc is not None else None
     if version is None:
         return check("host_version", "WARN", f"`{name} --version` gave no version (supported {wanted})")
-    if not (low <= version < high):
-        return check("host_version", "FAIL", f"{name} {_dotted(version)} is outside the supported range {wanted}",
+    if not in_range(version, low, high):
+        return check("host_version", "FAIL", f"{name} {version} is outside the supported range {wanted}",
                      f"install {name} in {wanted}")
-    if host == "claude" and version < CLAUDE_MODEL_FIELD:
+    if host == "claude" and _numbers(version) < CLAUDE_MODEL_FIELD:
         return check("host_version", "WARN",
-                     f"claude {_dotted(version)}: before {_dotted(CLAUDE_MODEL_FIELD)} the author model is read from a "
+                     f"claude {version}: before {_dotted(CLAUDE_MODEL_FIELD)} the author model is read from a "
                      "transcript that can lag a /model switch", f"update Claude Code to {_dotted(CLAUDE_MODEL_FIELD)} or newer")
-    return check("host_version", "PASS", f"{name} {_dotted(version)} is in {wanted}")
+    return check("host_version", "PASS", f"{name} {version} is in {wanted}")
 
 
 def check_node(host: str, deadline: Deadline) -> list:
     if host != "pi":
         return []
     node = shutil.which("node")
-    proc = _run([node, "--version"], deadline, 5.0) if node else None
-    version = _numbers(proc.stdout) if proc is not None else None
+    proc = _run([node, "--version"], deadline, 3.0) if node else None
+    version = _semver(proc.stdout) if proc is not None else None
     if version is None:
         return [check("node", "FAIL", "node is not on PATH or gave no version", f"install Node {_dotted(NODE_FLOOR)} or newer")]
-    if version[:2] < NODE_FLOOR:
-        return [check("node", "FAIL", f"node {_dotted(version)} is older than {_dotted(NODE_FLOOR)}",
+    if _numbers(version)[:2] < NODE_FLOOR:
+        return [check("node", "FAIL", f"node {version} is older than {_dotted(NODE_FLOOR)}",
                       f"install Node {_dotted(NODE_FLOOR)} or newer")]
-    return [check("node", "PASS", f"node {_dotted(version)}")]
+    return [check("node", "PASS", f"node {version}")]
 
 
 def check_mcp(host: str, deadline: Deadline) -> dict:
@@ -261,25 +268,24 @@ def check_state_home() -> dict:
 
 def check_git(deadline: Deadline) -> dict:
     git = shutil.which("git")
-    proc = _run([git, "--version"], deadline, 5.0) if git else None
-    version = _numbers(proc.stdout) if proc is not None else None
+    proc = _run([git, "--version"], deadline, 3.0) if git else None
+    version = _semver(proc.stdout) if proc is not None else None
     if version is None:
         return check("git", "FAIL", "git is not on PATH or gave no version", f"install git {_dotted(GIT_FLOOR)} or newer")
-    if version[:2] < GIT_FLOOR:
-        return check("git", "FAIL", f"git {_dotted(version)} is older than {_dotted(GIT_FLOOR)}",
+    if _numbers(version)[:2] < GIT_FLOOR:
+        return check("git", "FAIL", f"git {version} is older than {_dotted(GIT_FLOOR)}",
                      f"install git {_dotted(GIT_FLOOR)} or newer")
-    return check("git", "PASS", f"git {_dotted(version)}")
+    return check("git", "PASS", f"git {version}")
 
 
 def project_dir(cwd: Path) -> Path:
     """The directory the knowledge store uses: ``EMPIRICA_REPO_DIR``, else the working directory (adapters/bridge.py)."""
-    return Path(os.environ.get("EMPIRICA_REPO_DIR") or cwd)
+    return Path(os.environ.get("EMPIRICA_REPO_DIR", cwd))
 
 
 def check_project(project: Path) -> dict:
     from adapters.git import artifact_repo
     from adapters.state import identity
-    from adapters.state.repository import empirica_home
     try:
         identity.identity_anchor(project)
         top = artifact_repo.toplevel(project)
@@ -289,10 +295,6 @@ def check_project(project: Path) -> dict:
     if top is None:
         return check("project", "FAIL", f"{project} is not in a git work tree; Empirica keeps its knowledge in the project's git",
                      "run Empirica from inside the project's git repository (`git init` if it has none)")
-    home = empirica_home().resolve()
-    if home == top or top in home.parents:
-        return check("project", "FAIL", f"EMPIRICA_HOME {home} is inside the project repository {top}",
-                     "set EMPIRICA_HOME outside the project (the default is ~/.empirica-plugin)")
     return check("project", "PASS", f"{project} is in the git work tree {top}")
 
 
@@ -389,15 +391,24 @@ def _image_present(resolved, image: dict, deadline: Deadline) -> bool:
 
 
 def _journals(store, resolved) -> list:
-    """What ``recover_generic_operations`` will meet before the next spike."""
-    from adapters.sandbox import generic_journal
+    """What ``recover_generic_operations`` will meet before the next spike, read under the runtime lock as the harness does.
+
+    ``GenericJournalStore.load`` repairs an interrupted write, so it is only ever called while holding the lock; a lock held
+    by a running spike means that spike is recovering and writing them now."""
+    from adapters.sandbox import common, generic_journal
     journals = generic_journal.GenericJournalStore(store.execution_store)
     if not journals.root.exists():
         return []
+    started = time.monotonic()
     try:
-        pending = journals.operation_ids()
-        foreign = [operation for operation in pending
-                   if journals.load(operation).authority != generic_journal.daemon_identity(resolved.runtime)]
+        with common.runtime_lock(store.execution_store, started + LOCK_WAIT_SECONDS):
+            pending = journals.operation_ids()
+            foreign = [operation for operation in pending
+                       if journals.load(operation).authority != generic_journal.daemon_identity(resolved.runtime)]
+    except common.GenericScaffoldingError as exc:
+        if time.monotonic() - started >= LOCK_WAIT_SECONDS:  # it waited out the lock: a spike holds it
+            return [check("spike_journals", "WARN", "a spike is running now; its journals are checked when it ends")]
+        return [check("spike_journals", "FAIL", f"the spike runtime lock is unusable ({exc})", f"see {GUIDE}")]
     except Exception as exc:  # noqa: BLE001
         return [check("spike_journals", "FAIL", f"the spike journals cannot be recovered ({exc})",
                       f"resolve them by the exact-ID procedure in {SUPPORT_CONTRACT}")]
@@ -561,9 +572,11 @@ def all_checks(host: str, project: Path, author_model) -> list:
     runtime = check_runtime(host)
     if runtime["status"] == "FAIL":
         return [first, runtime]
-    return [first, runtime, check_plugin(), check_host_version(host, deadline), *check_node(host, deadline),
-            check_mcp(host, deadline), check_state_home(), check_git(deadline),
-            *live_checks(host, project, author_model, deadline)]
+    # The live checks come first: they are what a reused record still runs, and Docker is the slowest to answer. The
+    # host, node and MCP probes take what is left; every child's cap comes out of the one deadline.
+    return [first, runtime, check_plugin(), check_state_home(), check_git(deadline),
+            *live_checks(host, project, author_model, deadline),
+            check_host_version(host, deadline), *check_node(host, deadline), check_mcp(host, deadline)]
 
 
 def verdict(checks: list, *, reused: bool) -> dict:

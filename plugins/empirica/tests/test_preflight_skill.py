@@ -188,26 +188,102 @@ class SpikeTests(Hermetic):
             (Store(("op1",), {**mine, "endpoint": "unix:///other"}), ["FAIL"]),
             (Store((), mine, raises=generic_journal.GenericJournalError("journal root contains foreign residue")), ["FAIL"]),
         ]
+        from contextlib import nullcontext
+        from adapters.sandbox import common
         for store, expected in cases:
             with self.subTest(expected=expected), \
-                 patch.object(generic_journal, "GenericJournalStore", return_value=store):
+                 patch.object(generic_journal, "GenericJournalStore", return_value=store), \
+                 patch.object(common, "runtime_lock", return_value=nullcontext()) as lock:
                 self.assertEqual([item["status"] for item in preflight._journals(fake_store, resolved)], expected)
+                self.assertEqual(lock.called, expected != [], "journals are only read under the runtime lock")
+
+        def held(_store, deadline):
+            while time.monotonic() < deadline:
+                time.sleep(0.01)
+            raise common.GenericScaffoldingError("runtime lock deadline expired")
+        with patch.object(generic_journal, "GenericJournalStore", return_value=Store(("op1",), mine)), \
+             patch.object(common, "runtime_lock", side_effect=held):
+            (only,) = preflight._journals(fake_store, resolved)
+        self.assertEqual(only["status"], "WARN")
+        self.assertIn("a spike is running", only["detail"])
+        with patch.object(generic_journal, "GenericJournalStore", return_value=Store(("op1",), mine)), \
+             patch.object(common, "runtime_lock", side_effect=common.GenericScaffoldingError("runtime lock identity is unsafe")):
+            self.assertEqual(preflight._journals(fake_store, resolved)[0]["status"], "FAIL", "an unusable lock is not a running spike")
+
+
+class ResolvedSpikeTests(Hermetic):
+    """The PASS path through the resolver, with the store and resolver faked at their own seams."""
+
+    def _fakes(self, *, image_present: bool):
+        from adapters.sandbox import generic_authority as authority
+        record = {"qualification_record_digest": "sha256:" + "1" * 64, "execution_binding_digest": "sha256:" + "2" * 64,
+                  "qualification_image": {"id": "sha256:" + "3" * 64, "reference": "alpine:3"}}
+        runtime = {"context": "colima", "server_version": "29.5.2", "client_version": "29.10.2",
+                   "endpoint": "unix:///a", "server_os": "linux", "server_architecture": "arm64"}
+        resolved = type("Resolved", (), {"runtime": runtime, "docker_cli": "/bin/docker", "environment": ()})()
+        root = self.root
+
+        class Store:
+            pointers = root / "pointers"
+            execution_store = None
+
+            def check_runtime(self, _profile):
+                return None
+
+            def load_current(self, _profile):
+                return record
+
+        class Resolver:
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def resolve(self, _backend, *, deadline):
+                return resolved
+        return [patch.object(authority, "GenericQualificationStore", return_value=Store()),
+                patch.object(authority, "GenericAuthorityResolver", Resolver),
+                patch.object(preflight, "_image_present", return_value=image_present),
+                patch.object(preflight, "_journals", return_value=[])]
+
+    def _checks(self, *, image_present: bool) -> dict:
+        patches = self._fakes(image_present=image_present)
+        for item in patches:
+            item.start()
+            self.addCleanup(item.stop)
+        return {item["id"]: item["status"] for item in preflight.check_spikes(preflight.Deadline(5))}
+
+    def test_a_resolving_profile_passes(self) -> None:
+        self.assertEqual(self._checks(image_present=True)["spikes:docker-isolated-v1"], "PASS")
+
+    def test_a_missing_qualification_image_is_a_warning(self) -> None:
+        checks = self._checks(image_present=False)
+        self.assertEqual((checks["spikes:docker-isolated-v1"], checks["image:docker-isolated-v1"]), ("PASS", "WARN"))
+
+    def test_a_failing_docker_command_marks_the_inspection_as_docker_not_answering(self) -> None:
+        from adapters.sandbox import process
+        phase = preflight._Phase()
+
+        class Inner:
+            def run(self, *_args, **_kwargs):
+                return type("Result", (), {"timed_out": False, "returncode": 1})()
+        with patch.object(process, "BoundedRunner", return_value=Inner()):
+            phase.runner().run(("docker", "info"))
+        self.assertTrue(phase.docker_failed)
 
 
 class ProjectTests(Hermetic):
-    def test_the_knowledge_store_needs_a_git_work_tree_outside_the_state_home(self) -> None:
+    def test_the_knowledge_store_needs_a_git_work_tree(self) -> None:
         self.assertEqual(preflight.check_project(self.repo)["status"], "PASS")
         bare = self.root / "plain"
         bare.mkdir()
         with patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(self.root)}):
             self.assertEqual(preflight.check_project(bare)["status"], "FAIL")
-        with patch.dict(os.environ, {"EMPIRICA_HOME": str(self.repo / "state")}):
-            self.assertIn("inside the project", preflight.check_project(self.repo)["detail"])
 
     def test_the_project_is_the_one_the_bridge_uses(self) -> None:
         self.assertEqual(preflight.project_dir(self.repo), self.repo)
         with patch.dict(os.environ, {"EMPIRICA_REPO_DIR": str(self.root)}):
             self.assertEqual(preflight.project_dir(self.repo), self.root)
+        with patch.dict(os.environ, {"EMPIRICA_REPO_DIR": ""}):
+            self.assertEqual(preflight.project_dir(self.repo), Path(""), "an empty value is the bridge's too")
 
 
 class AuditorTests(Hermetic):
@@ -232,12 +308,13 @@ class AuditorTests(Hermetic):
 
 
 class SmallPartsTests(unittest.TestCase):
-    def test_versions_are_read_from_host_output(self) -> None:
-        self.assertEqual(preflight._numbers("2.1.358 (Claude Code)"), (2, 1, 358))
-        self.assertEqual(preflight._numbers("git version 2.54.0"), (2, 54, 0))
-        self.assertEqual(preflight._numbers("v22.6.0"), (22, 6, 0))
-        self.assertEqual(preflight._numbers("1.1"), (1, 1, 0))
-        self.assertIsNone(preflight._numbers("unknown"))
+    def test_versions_are_read_as_exact_semver_from_host_output(self) -> None:
+        self.assertEqual(preflight._semver("2.1.358 (Claude Code)"), "2.1.358")
+        self.assertEqual(preflight._semver("git version 2.54.0"), "2.54.0")
+        self.assertEqual(preflight._semver("v22.6.0"), "22.6.0")
+        for loose in ("1.1", "1.2.3.4", "unknown", ""):
+            self.assertIsNone(preflight._semver(loose), loose)
+        self.assertEqual(preflight._host_range("claude"), ("2.1.278", "2.2.0"), "the range is the profile's own")
 
     def test_only_an_exact_tool_list_reply_counts(self) -> None:
         reply = lambda result: json.dumps({"jsonrpc": "2.0", "id": 2, "result": result})  # noqa: E731

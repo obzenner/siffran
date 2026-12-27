@@ -49,7 +49,7 @@ Before launch:
   launch-requested marker before sending it. Preserve the normal HOME, provider and auth configuration, unrelated
   plugins and permissions. Set `EMPIRICA_HOME` to the evidence directory's `state` child.
 - Run the readiness check the launch will meet, from the task repository with the run's environment (`EMPIRICA_HOME`,
-  `EMPIRICA_SPIKE_PROFILE`, the reviewer variables): `make -f <checkout>/Makefile empirica-preflight` (`PI_HOST=1` on Pi).
+  `EMPIRICA_SPIKE_PROFILE`, the reviewer variables): `make -C <checkout> empirica-preflight ARGS="--cwd <task repository>"` (`PI_HOST=1` on Pi).
   Retain its output (ledger row `machine_ready`). A `FAIL` blocks the launch; fixing it is the operator's decision.
 - Model switches persist. Snapshot the host settings before the session and restore them during cleanup (the files
   are named in the host reference).

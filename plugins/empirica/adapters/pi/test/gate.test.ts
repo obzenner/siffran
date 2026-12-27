@@ -246,7 +246,7 @@ interface WireOptions {
   subagentToolName?: string;
   /** Pi's own version as the host reports it (default: a version inside the Pi profile's range). */
   hostVersion?: () => unknown;
-  readiness?: (cwd: string | undefined) => Promise<string | null>;
+  readiness?: (cwd: string | undefined) => Promise<{ refusal: string | null; warnings: readonly string[] }>;
   /** What the fake preflight reports the auditor can retrieve (default: workspace and local files). */
   auditRetrieval?: readonly ("local" | "web" | "workspace")[];
 }
@@ -275,7 +275,7 @@ async function wire(
     const stamp = (r: Response): Response => echoRequestId ? { ...r, request_id: req.request_id } : r;
     return resp instanceof Promise ? resp.then(stamp) : stamp(resp);
   };
-  createEmpiricaExtension({ readiness: options.readiness ?? (async () => null),
+  createEmpiricaExtension({ readiness: options.readiness ?? (async () => ({ refusal: null, warnings: [] })),
     dispatch,
     deriveSelector: () => ({ project: "p", session: "s" }),
     privateIngress: async (request) => {
@@ -573,7 +573,7 @@ test("INVARIANT (ADR-0075): /empirica creates no run on a machine the readiness 
     const ui = new FakeUi();
     const seen: Array<string | undefined> = [];
     const w = await wire(() => envelope({ type: "Allow", converged: false, run: run() }), true, undefined,
-      { diagnostics: d, readiness: async (cwd) => { seen.push(cwd); return "this machine is not ready (spikes: x). Run /skill:empirica-preflight for the fixes."; } });
+      { diagnostics: d, readiness: async (cwd) => { seen.push(cwd); return { refusal: "this machine is not ready (spikes: x). Run /skill:empirica-preflight for the fixes.", warnings: [] }; } });
     const hasUI = mode === "tui";
     await w.pi.command("empirica").handler("goal", { ui, mode, hasUI, cwd: "/work/project", waitForIdle: async () => undefined });
     const shown = (hasUI ? ui.notifications.map((n) => n.message) : d.lines).join("\n");
@@ -590,14 +590,30 @@ test("INVARIANT (ADR-0075): /empirica creates no run on a machine the readiness 
 test("a ready machine starts the run, and an empty goal keeps the core's own refusal without asking the gate", async () => {
   let asked = 0;
   const ready = await wire(() => envelope({ type: "Allow", converged: false, run: run() }), true, undefined,
-    { readiness: async () => { asked += 1; return null; } });
+    { readiness: async () => { asked += 1; return { refusal: null, warnings: [] }; } });
   await ready.pi.command("empirica").handler("goal", { ui: new FakeUi(), mode: "tui", hasUI: true, waitForIdle: async () => undefined });
   assert.equal(asked, 1);
   assert.ok(ready.requests.some((r) => r.command.type === "StartRun"));
   const blank = await wire(() => envelope({ type: "Allow", converged: false, run: run() }), true, undefined,
-    { readiness: async () => { asked += 1; return "not ready"; } });
+    { readiness: async () => { asked += 1; return { refusal: "not ready", warnings: [] }; } });
   await blank.pi.command("empirica").handler("   ", { ui: new FakeUi(), mode: "tui", hasUI: true, waitForIdle: async () => undefined });
   assert.equal(asked, 1, "the gate is not asked for an empty goal");
+});
+
+test("readiness warnings are shown when the run starts and never fail a print-mode exit", async () => {
+  const warnings = ["auditor: fable"];
+  const tui = await wire(() => envelope({ type: "Allow", converged: false, run: run() }), true, undefined,
+    { readiness: async () => ({ refusal: null, warnings }) });
+  const ui = new FakeUi();
+  await tui.pi.command("empirica").handler("goal", { ui, mode: "tui", hasUI: true, waitForIdle: async () => undefined });
+  assert.ok(tui.requests.some((r) => r.command.type === "StartRun"));
+  assert.ok(ui.notifications.some((n) => n.type === "warning" && n.message.includes("auditor: fable")));
+  const d = diagnostics();
+  const print = await wire(() => envelope({ type: "Allow", converged: false, run: run() }), true, undefined,
+    { diagnostics: d, readiness: async () => ({ refusal: null, warnings }) });
+  await print.pi.command("empirica").handler("goal", { ui: new FakeUi(), mode: "print", hasUI: false, waitForIdle: async () => undefined });
+  assert.ok(d.lines.some((line) => line.startsWith("warning: Empirica readiness warnings: auditor: fable")));
+  assert.ok(print.requests.some((r) => r.command.type === "StartRun"));
 });
 
 test("without a UI the core's refusal and a missing subagents tool are seen too", async () => {
@@ -816,7 +832,7 @@ test("an unavailable tool inventory is an unobservable owner, not a crash", asyn
   const pi = new FakePi();
   pi.inventoryError = new Error("inventory down");
   const ui = new FakeUi();
-  createEmpiricaExtension({ readiness: async () => null, ownerEnv: {}, hostVersion: () => "1.1.0", dispatch: () => { throw new Error("no dispatch expected"); } })(pi);
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }), ownerEnv: {}, hostVersion: () => "1.1.0", dispatch: () => { throw new Error("no dispatch expected"); } })(pi);
   await pi.sessionStart();
   await pi.command("empirica").handler("goal", { ui });
   assert.ok(ui.notifications[0].message.includes(reasonMessage("host.subagents_owner_unverified")));
@@ -827,7 +843,7 @@ test("an unavailable command inventory is an unobservable owner, not a crash", a
   const pi = new FakePi();
   pi.commandsError = new Error("commands down");
   const ui = new FakeUi();
-  createEmpiricaExtension({ readiness: async () => null, ownerEnv: {}, hostVersion: () => "1.1.0", dispatch: () => { throw new Error("no dispatch expected"); } })(pi);
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }), ownerEnv: {}, hostVersion: () => "1.1.0", dispatch: () => { throw new Error("no dispatch expected"); } })(pi);
   await pi.sessionStart();
   await pi.command("empirica").handler("goal", { ui });
   assert.ok(ui.notifications[0].message.includes(reasonMessage("host.subagents_owner_unverified")));
@@ -851,7 +867,7 @@ test("a malformed inventory cannot escape session_start: the run is restored and
 test("a /empirica issued before session_start observed an owner is refused, not assumed", async () => {
   const pi = new FakePi();
   const ui = new FakeUi();
-  createEmpiricaExtension({ readiness: async () => null, ownerEnv: {}, hostVersion: () => "1.1.0", dispatch: () => { throw new Error("no dispatch expected"); } })(pi);
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }), ownerEnv: {}, hostVersion: () => "1.1.0", dispatch: () => { throw new Error("no dispatch expected"); } })(pi);
   await pi.command("empirica").handler("goal", { ui });
   assert.ok(ui.notifications[0].message.includes(reasonMessage("host.subagents_owner_unverified")));
   assert.match(ui.notifications[0].message, /not observed at session_start/);
@@ -2081,7 +2097,7 @@ test("canonical auditor identity follows filesystem symlinks", async (t) => {
   symlinkSync(realPackage, aliasPackage, "dir");
 
   const pi = new FakePi();
-  createEmpiricaExtension({ readiness: async () => null,
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }),
     ownerEnv: {},
     dispatch: (request) => ({
       ...envelope({ type: "Allow", converged: false, run: run() }),
@@ -2120,7 +2136,7 @@ test("canonical auditor identity follows filesystem symlinks", async (t) => {
 test("unresolvable auditor package is blocked before reservation", async () => {
   const requests: Request[] = [];
   const pi = new FakePi();
-  createEmpiricaExtension({ readiness: async () => null,
+  createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }),
     ownerEnv: {},
     dispatch: (request) => { requests.push(request); return {
       ...envelope({ type: "Allow", converged: false, run: run() }),

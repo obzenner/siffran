@@ -14,7 +14,7 @@ message in the session transcript. Claude Code writes that file late, so there t
 be recorded under the model switched away from.
 
 Machine readiness: `/empirica` runs the `empirica-preflight` skill's check before it creates a run and refuses on any
-failure, naming the failed checks ([ADR-0075](adr/0075-refuse-to-start-a-run-on-a-machine-that-cannot-finish-it.md)).
+failure, naming the failed checks; a start that goes ahead shows the check's warnings ([ADR-0075](adr/0075-refuse-to-start-a-run-on-a-machine-that-cannot-finish-it.md)).
 It checks:
 - the Python floor and the runtime;
 - the host version;

@@ -62,7 +62,7 @@ test("the adapter loads and registers its tools from a copy of plugins/empirica 
     const { realpathSync } = await import("node:fs");
     const loaded = [];
     const pi = new FakePi();
-    createEmpiricaExtension({ readiness: async () => null, ownerEnv: {}, dispatch: () => { throw new Error("no dispatch expected"); },
+    createEmpiricaExtension({ readiness: async () => ({ refusal: null, warnings: [] }), ownerEnv: {}, dispatch: () => { throw new Error("no dispatch expected"); },
       preflightImporter: { resolve: nodePreflightImporter.resolve,
         load: (file) => { loaded.push(file); return nodePreflightImporter.load(file); } } })(pi);
     await pi.sessionStart();
