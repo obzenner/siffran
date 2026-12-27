@@ -79,13 +79,13 @@ export function stateHtml(domain, value, variant = "full") {
 
 /** Literal class sets per tone (E7: no string-built classes; Tailwind scans these literals). */
 export const TONE = {
-  positive: { fg: "text-tone-positive", tint: "bg-tone-positive-tint", solid: "bg-tone-positive", edge: "border-l-tone-positive" },
-  negative: { fg: "text-tone-negative", tint: "bg-tone-negative-tint", solid: "bg-tone-negative", edge: "border-l-tone-negative" },
-  caution: { fg: "text-tone-caution", tint: "bg-tone-caution-tint", solid: "bg-tone-caution", edge: "border-l-tone-caution" },
-  info: { fg: "text-tone-info", tint: "bg-tone-info-tint", solid: "bg-tone-info", edge: "border-l-tone-info" },
-  human: { fg: "text-tone-human", tint: "bg-tone-human-tint", solid: "bg-tone-human", edge: "border-l-tone-human" },
-  audit: { fg: "text-tone-audit", tint: "bg-tone-audit-tint", solid: "bg-tone-audit", edge: "border-l-tone-audit" },
-  neutral: { fg: "text-tone-neutral", tint: "bg-tone-neutral-tint", solid: "bg-tone-neutral", edge: "border-l-tone-neutral" },
+  positive: { fg: "text-tone-positive", tint: "bg-tone-positive-tint", solid: "bg-tone-positive-mark", edge: "border-l-tone-positive" },
+  negative: { fg: "text-tone-negative", tint: "bg-tone-negative-tint", solid: "bg-tone-negative-mark", edge: "border-l-tone-negative" },
+  caution: { fg: "text-tone-caution", tint: "bg-tone-caution-tint", solid: "bg-tone-caution-mark", edge: "border-l-tone-caution" },
+  info: { fg: "text-tone-info", tint: "bg-tone-info-tint", solid: "bg-tone-info-mark", edge: "border-l-tone-info" },
+  human: { fg: "text-tone-human", tint: "bg-tone-human-tint", solid: "bg-tone-human-mark", edge: "border-l-tone-human" },
+  audit: { fg: "text-tone-audit", tint: "bg-tone-audit-tint", solid: "bg-tone-audit-mark", edge: "border-l-tone-audit" },
+  neutral: { fg: "text-tone-neutral", tint: "bg-tone-neutral-tint", solid: "bg-tone-neutral-mark", edge: "border-l-tone-neutral" },
 };
 
 /** Shorten prose to `n` characters. Presentation only: the full text is always one click away. */

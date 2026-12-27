@@ -15,7 +15,7 @@ export function claimsMeter(progress) {
   const { approved, required } = progress;
   if (!required) return `<span class="shrink-0" data-progress>${t("row.claims.none")}</span>`;
   const squares = required <= catalogue.row_meter_max
-    ? `<span class="flex items-center gap-3xs" aria-hidden="true">${Array.from({ length: required }, (_, i) => `<span class="size-xs rounded-s ${i < approved ? "bg-tone-positive" : "border border-muted-foreground"}"></span>`).join("")}</span>` : "";
+    ? `<span class="flex items-center gap-3xs" aria-hidden="true">${Array.from({ length: required }, (_, i) => `<span class="size-xs rounded-s ${i < approved ? "bg-tone-positive-mark" : "border border-muted-foreground"}"></span>`).join("")}</span>` : "";
   return `<span class="flex shrink-0 items-center gap-xs" data-progress>${squares}<span>${count("row.claims", required, { n: num(approved), total: num(required) })}</span></span>`;
 }
 

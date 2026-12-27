@@ -54,7 +54,7 @@ each source as the server says it serves it (`/api/about`: your store, a generat
   glow of its own hue (`island-1`…`island-8`, tokens) inside a dashed shore, its **name** bold in that hue with "N runs ·
   K need you" under it (the observer's `projects[].runs` and `.needs`); small dense dots of each standing's colour at the
   store (`dot_share`), each mark its standing's **shape** from an island's zoom on (`states.json` standing.shape, outlined
-  like a sticker, a failed audit or refutation a red dot). Human is gold; a stopped run is grey. **Semantic zoom**, in the
+  like a sticker, a failed audit or refutation a red dot). Human is pink; a stopped run is grey. **Semantic zoom**, in the
   URL: the store, an island (`zoom=`), a run (`run=`: its claims in **orbit** on their support edges, the run in the middle;
   its proof in the sheet). A run's zoom is its own scene: the islands and every other mark fade to a background
   (`graph_dim`), the run is drawn large with its standing's word under it, its claims are a node-link graph around it
@@ -64,7 +64,7 @@ each source as the server says it serves it (`/api/about`: your store, a generat
   and its runs by standing: the observer's `projects[].standings`). A disc zooms; an island's **name** is a link to the
   work view of its project. **The camera** fills the part no bar, key or card covers with `fit_margin_px` to spare
   (`fitView`, `viewInset`), at most `island_scale_max` px a world unit on an island; it flies only when the place changes
-  (a navigation), and a load, a reload, a new summary or a resize puts it there at once. **Callouts** (an amber outline, the ask and the host): at most `callouts` (three) runs that need a human, chosen across the islands (each
+  (a navigation), and a load, a reload, a new summary or a resize puts it there at once. **Callouts** (an outline in the human tone, the ask and the host): at most `callouts` (three) runs that need a human, chosen across the islands (each
   island's most urgent first, the islands in turn: `callouts`), each in the nearest free box around its mark
   (`placeCallouts` over `calloutBoxes`: the free box with the shortest leader, inside the view, never on an island's disc,
   another callout, a mark, an island's name or the key; its leader crosses no name, no callout, no other leader and no
@@ -72,7 +72,7 @@ each source as the server says it serves it (`/api/about`: your store, a generat
   inside it at most `callout_slack` times the shortest way out; each island's runs nearest its rim are tried first,
   `rimFirst`; a run with no such box gets no callout and the next takes its turn), then "+N more need a human" (the observer's count less those drawn, centred in the top bar). A
   pulse ring is drawn under the marks and stops short of every name (`pulseRadius`). **The bars:** the breadcrumb (All N
-  runs › project › run) top left, the gold "N need you" **pill** top right (a link to all of them); at the bottom the
+  runs › project › run) top left, the pink "N need you" **pill** top right (a link to all of them); at the bottom the
   **period** chips, then the **trophy chips** (a failed audit, refuted, a human decided, changed since the audit: outlined,
   their words muted, numbers from the observer's `aggregates`) that light the runs holding the fact and dim the rest (in Mission control the same
   facts are filters). **The key** bottom right says each standing's shape in words with the observer's count; it starts folded to
@@ -107,8 +107,8 @@ each source as the server says it serves it (`/api/about`: your store, a generat
   arrow, Page and Home/End keys, resets on a double-click and is a separator saying the width; the width is remembered and
   clamped between `width.sheet-min` and what leaves the main area `width.main-min`, below both the sheet is the whole width,
   and the map refits beside it), on its own surface apart from the page, the semantic `sheet` token (PR 17 §4, review
-  17-1: `bg-sheet` — light `neutral.100`, one step below the page so the white `bg-card` sections stand out; dark
-  `neutral.950` with the cards elevated above it, the light scheme's hierarchy; `make ui-contrast` judges the chip and
+  17-1: `bg-sheet` — light Latte `crust`, one step below the page so the lighter `bg-card` sections stand out; dark
+  Mocha `mantle` with the cards elevated above it, the light scheme's hierarchy; `make ui-contrast` judges the chip and
   text pairs on `sheet` like any surface):
   the run as a document (V3): one line of where the run is (project, attempt, claims, last
   change; the repository and the full time on hover) beside Close, the goal as the page's heading in the prose face, its
@@ -188,7 +188,11 @@ Raw values (colours, sizes, durations) live only in `tokens/tokens.json` (`make 
 token utilities (`make ui-css`); no arbitrary values, no inline styles, no class glued to an interpolation. Basecoat,
 fonts, a Lucide subset and idiomorph's ES module (0BSD, its LICENSE beside it) are vendored (`make ui-vendor`, versions and
 SHA-256 in `vendor/VERSIONS`) and `dist/` is committed, so the UI runs offline without Node.
-Colour pairs are checked for contrast in both schemes (`make ui-contrast`).
+The palette is Catppuccin (V3): Latte for light, Mocha for dark, a soft pastel set chosen to move away from the old
+yellow-green cast; "Needs a human" is pink, a caution is yellow, so neither reads as the other or as a failure. Latte's
+accents are darkened in OKLCH lightness only (hue and chroma kept) until they read; each moved value names its original
+in its `$description`. A graphic fill (a calendar cell, a project bar, a claims square) takes the tone's `mark`, fitted to
+3:1 (WCAG 1.4.11) instead of text's 4.5:1, so in Latte it is softer than the tone's words; in Mocha it is the tone. Colour pairs are checked for contrast in both schemes (`make ui-contrast`).
 The type is readable before it is dense (V3, which reverses V2's thin, small type): IBM Plex Mono Regular (400) for the
 body and IBM Plex Sans (400, `font-prose`) for the sentences a person reads (never in the Universe, whose label widths
 assume the mono advance), 500 for emphasis and nothing heavier (`weight` tokens, also emitted as runtime variables so Basecoat's components
