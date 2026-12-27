@@ -71,7 +71,7 @@ See the [Empirica skill](plugins/empirica/skills/empirica/SKILL.md) for how a ru
 
 ## Development
 
-Run `make help` to list every operation, and `make check` before committing.
+Run `make help` to list every operation, and `make check` before committing. GitHub Actions runs the same targets on Linux and macOS, and qualifies Docker live on Linux nightly ([Testing](doc/testing.md#continuous-integration)).
 See [CLAUDE.md](CLAUDE.md) for the repo structure and conventions.
 
 ## Licence

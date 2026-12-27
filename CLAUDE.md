@@ -26,8 +26,12 @@ Why this is a rule and not a preference: a command that lives only in a chat mes
 | a hand-driven Chrome or a screenshot script to see the UI | `make ui-look URL=<page> [OUT=x.png] [SIZE=1440x900]` (one PNG within 30 s; open it with the read tool) |
 | starting a second demo server, or one in the foreground | `make ui-dev` (one demo per worktree, N=1000, reused while it runs; prints the URL; `STOP=1` stops it) |
 | only the suite you touched | `make check-static` / `check-core` / `check-evidence` / `check-observer` / `check-claude` / `check-pi` / `check-ui` |
-| what CI runs (no Node/Pi on the runner) | `make check-ci` (`PI_CHECKS=1` to include the Pi and UI suites) |
-| finding a Python 3.9 for the runtime floor check (Linux, CI) | `uv python install 3.9` once; `make empirica-runtime-check` finds it by version (stock macOS `/usr/bin/python3` already is one) |
+| the Python suites CI runs on Linux and macOS | `make check-ci` (`PI_CHECKS=1` adds Pi and UI; CI runs `check-pi` and `check-ui` as jobs of their own: `doc/testing.md`, "Continuous integration") |
+| deciding which CI jobs a change needs, or a hand-written path filter | `make ci-paths` (changed paths on stdin; fails closed) |
+| finding a Python 3.9 for the runtime floor check (Linux, CI) | `make floor-python-install` once (a no-op where stock macOS `/usr/bin/python3` already is one); `make empirica-runtime-check` finds it by version |
+| installing adrs or actionlint by hand | `make tools-install` (pinned and digest-checked in `scripts/tools.json`, into `.cache/tools/bin`; `make dev-install` runs it) |
+| eyeballing a workflow | `make workflow-check` (actions pinned, `make` targets real, actionlint) |
+| reproducing the CI Docker qualification | `make generic-docker-evidence DIR=<new dir> DOCKER=<absolute docker>` (both profiles into a scratch home, then the preflight; never your installed authority) |
 | hand-editing a `version` field | `make bump PLUGIN=<name> PART=minor` |
 | guessing whether the doc tables are current | `make docs-check` |
 | a hand-taken screenshot for the README | `make readme-image` (both schemes into `doc/images/`; the same inputs give the same bytes) |
@@ -47,6 +51,7 @@ Rules that follow from this:
 
 - `Makefile` — the project lifecycle; `make help` is the entry point
 - `scripts/` — validators the Makefile calls (manifest checks, doc-drift check, version bump)
+- `.github/` — CI: `workflows/pr.yml` (the fast gate, jobs selected by `make ci-paths`) and `workflows/docker-qualification.yml` (live Docker qualification on Linux); every step is a make target (`doc/testing.md`)
 - `.claude-plugin/marketplace.json` — marketplace catalog listing all available plugins
 - `plugins/<name>/.claude-plugin/plugin.json` — plugin manifest (name, version, description)
 - `plugins/<name>/skills/<skill-name>/SKILL.md` — skill definition (frontmatter + instructions)
