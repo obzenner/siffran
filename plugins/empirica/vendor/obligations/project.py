@@ -87,7 +87,10 @@ def project(contract: Contract, verdict: Verdict, observations: Iterable[Observa
     for item in value["obligations"]:
         obligation = by_id[item["id"]]
         item["status"] = statuses.get(item["id"], "residual")
-        for encoded, witness in zip(item["witnesses"], sorted(obligation.witnesses, key=_witness_key), strict=True):
+        witnesses = sorted(obligation.witnesses, key=_witness_key)
+        if len(witnesses) != len(item["witnesses"]):  # zip(strict=True) needs Python 3.10; the floor is 3.9
+            raise ValueError("canonical witnesses and contract witnesses differ in number")
+        for encoded, witness in zip(item["witnesses"], witnesses):
             encoded["observed"] = _observed(witness, accepted)
     value["verdict"] = verdict.to_json()
     return value

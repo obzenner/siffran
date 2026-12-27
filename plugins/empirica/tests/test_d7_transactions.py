@@ -54,11 +54,10 @@ from application.protocol import host_profile_id  # noqa: E402
 CLAUDE_PROFILE = host_profile_id("claude-code")
 PI_PROFILE = host_profile_id("pi")
 
-# The response schema rooted at its RunView definition (same $id, so shared refs resolve).
+# The response schema rooted at its RunView definition (its refs are all local), checked by the reference jsonschema.
 RUN_VIEW = jsonschema.validators.validator_for(protocol._RESPONSE_SCHEMA)(
     {key: protocol._RESPONSE_SCHEMA[key] for key in ("$schema", "$id", "$defs")}
-    | {"$ref": "#/$defs/runView"},
-    registry=protocol._SCHEMA_REGISTRY)
+    | {"$ref": "#/$defs/runView"})
 
 
 class Runs:

@@ -43,7 +43,7 @@ class Indexer:
                 line = f"observer indexer: {type(exc).__name__}: {exc}"
                 if line not in reported:
                     reported.add(line)
-                    traceback.print_exception(exc, file=sys.stderr)
+                    traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)  # 3-argument form: the floor is Python 3.9
                 pending = 0
             # Between slices the thread yields, so requests read the newest view at once.
             self._stop.wait(self._idle if pending == 0 else 0.001)

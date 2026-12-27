@@ -16,6 +16,7 @@ Public v2 contracts are vendored into the plugin, served over the MCP revision C
 
 - [ADR-0042](0042-complete-empirica-v2-through-public-tools-and-host-owned-audit-bindings.md) — Complete Empirica v2 through public tools and host-owned audit bindings
 - [ADR-0043](0043-vendor-runtime-contracts-inside-the-empirica-plugin.md) — Vendor runtime contracts inside the Empirica plugin
+- [ADR-0074](0074-run-the-empirica-runtime-on-a-stock-python3-3-9-with-the-standard-library-only.md) — Run the Empirica runtime on a stock python3 3.9 with the standard library only
 - [ADR-0044](0044-implement-claude-codes-current-mcp-revision.md) — Implement Claude Code's current MCP revision
 - [ADR-0045](0045-use-a-strict-root-connected-claim-dependency-dag.md) — Use a strict root-connected claim-dependency DAG
 - [ADR-0046](0046-make-supportedby-a-scoped-conjunctive-prerequisite.md) — Make SupportedBy a scoped conjunctive prerequisite

@@ -25,7 +25,7 @@ class GenericStagingError(RuntimeError):
     pass
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class StagedFile:
     path: str
     sha256: str
@@ -34,14 +34,14 @@ class StagedFile:
     inode: int
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class StagedDirectory:
     path: str
     device: int
     inode: int
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericStagingManifest:
     operation_id: str
     staging_token: str

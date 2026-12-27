@@ -109,7 +109,7 @@ class DockerPlanCompileError(ValueError):
     pass
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class DockerCommand:
     kind: str
     argv: tuple[str, ...]
@@ -118,7 +118,7 @@ class DockerCommand:
         return {"kind": self.kind, "argv": list(self.argv)}
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ResolvedNetwork:
     name: str
     full_id_token: str
@@ -129,7 +129,7 @@ class ResolvedNetwork:
                 "labels": dict(self.labels), "driver": "bridge", "internal": False}
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ResolvedContainer:
     name: str
     full_id_token: str
@@ -146,7 +146,7 @@ class ResolvedContainer:
         }
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ResolvedDockerOperation:
     operation_id: str
     run_id: str

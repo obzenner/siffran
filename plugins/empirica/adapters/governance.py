@@ -9,14 +9,13 @@ import textwrap
 from typing import Any, Mapping
 from uuid import uuid4
 
-import jsonschema
-
 from adapters import bridge
 from adapters.confirmation import CLAUDE_VISIBLE_LINES
 from adapters.state.fsio import SymlinkRefused
 from adapters.state.hitl import (DocumentMismatch, HardLinkUnsupported, HitlDocuments, publish)
 from application import protocol
 from core import hitl as core_hitl
+from core import json_schema
 from core.governance import expected_approval_kind
 
 #: The short digest length (ADR-0072 Q4): twelve hex — the scan length the repository's
@@ -283,8 +282,8 @@ def decision(answer: object, dialog: Mapping[str, Any], schema: Mapping[str, Any
         if key in content and (isinstance(content[key], bool) or not isinstance(content[key], int)):
             return Dismiss()
     try:
-        jsonschema.validate(content, {**schema, "additionalProperties": False})
-    except (TypeError, jsonschema.ValidationError):
+        json_schema.validate(content, {**schema, "additionalProperties": False})
+    except (TypeError, json_schema.SchemaError, json_schema.ValidationError):
         return Dismiss()
     if confirmation:
         return Approve(_configuration(dialog, {})) if not content else Dismiss()

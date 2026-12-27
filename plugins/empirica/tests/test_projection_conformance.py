@@ -35,9 +35,9 @@ DOCUMENT_DIGEST = "sha256:" + "e" * 64
 
 RUN_VIEW = jsonschema.validators.validator_for(protocol.response_schema())(
     {key: protocol.response_schema()[key] for key in ("$schema", "$id", "$defs")}
-    | {"$ref": "#/$defs/runView"}, registry=protocol.schema_registry())
+    | {"$ref": "#/$defs/runView"})
 RESPONSE = jsonschema.validators.validator_for(protocol.response_schema())(
-    protocol.response_schema(), registry=protocol.schema_registry())
+    protocol.response_schema())
 
 
 def _child(state: str, resource_class: str, deadline: float | None,

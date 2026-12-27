@@ -45,7 +45,7 @@ def concrete_effects(docker_cli: Path, environment: dict[str, str], cwd: Path,
     return ConcreteGenericEffects(docker_cli, environment, cwd, **kwargs)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class QualificationExecutionControls:
     """Host-only qualification controls; never constructed from an author request."""
     workload_timeout_seconds: float
@@ -64,7 +64,7 @@ class QualificationExecutionControls:
             raise ValueError("qualification during-attach probe must be callable")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericExecutionResult:
     operation_digest: str
     stdout: application.GenericStreamFact

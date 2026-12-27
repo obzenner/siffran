@@ -13,7 +13,8 @@
 //       TypeScript compiler, no manual schema literal duplication; single source of truth.
 //   (b) Emitted-builder conformance: one builder table where every emitted
 //       envelope validates against the canonical request.schema.json via
-//       Python jsonschema.
+//       the plugin's own standard-library validator (core/json_schema.py, run
+//       under a clean `python3 -I`: the validator the bridge itself uses).
 //
 // Adapter integration (status, direct tool Block/Inert/openFault, compaction)
 // lives in gate.test.ts; pure gate/notice unit tests live in translate.test.ts.
@@ -182,20 +183,22 @@ const pythonAvailable = (() => {
 })();
 
 test(
-  "every emitted builder envelope validates against the canonical request schema (Python jsonschema)",
+  "every emitted builder envelope validates against the canonical request schema (the plugin's Python validator)",
   { skip: !pythonAvailable ? "python3 missing" : false },
   () => {
     const builds = BUILDER_TABLE.map((b) => b.build());
     const script =
-      "import sys, json, jsonschema\n" +
-      "schema = json.load(open(sys.argv[1]))\n" +
-      "for env in json.load(sys.stdin):\n    jsonschema.validate(instance=env, schema=schema)\nprint('ok')";
-    const result = spawnSync("python3", ["-c", script, schemaPath], {
+      "import sys, json\n" +
+      "sys.path.insert(0, sys.argv[2])\n" +
+      "from core import json_schema\n" +
+      "validator = json_schema.Validator(json.load(open(sys.argv[1])))\n" +
+      "for env in json.load(sys.stdin):\n    validator.validate(env)\nprint('ok')";
+    const result = spawnSync("python3", ["-I", "-c", script, schemaPath, resolve(here, "../../..")], {
       input: JSON.stringify(builds),
       timeout: 15_000,
       encoding: "utf-8",
     });
-    assert.equal(result.status, 0, `jsonschema validation failed: ${result.stderr ?? ""}`);
+    assert.equal(result.status, 0, `schema validation failed: ${result.stderr ?? ""}`);
     assert.equal(result.stdout.trim(), "ok");
   },
 );

@@ -223,7 +223,7 @@ class Sources:
             first = line not in self._reported
             self._reported.add(line)
         if first:
-            traceback.print_exception(exc, file=sys.stderr)
+            traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)  # 3-argument form: the floor is Python 3.9
         print(line, file=sys.stderr, flush=True)
 
 

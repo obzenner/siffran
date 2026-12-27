@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Optional
 from uuid import uuid4
 
 from adapters import bridge as application_bridge
@@ -18,8 +19,8 @@ Dispatch = Callable[[dict, str], dict]
 TrustedEvent = Callable[[str, str, str, dict], dict]
 TrustedAttribution = Callable[[str, str, dict], dict]
 TrustedVerdict = Callable[[str, str, str, dict], dict]
-TrustedPlan = Callable[[str, str, str], dict | None]
-TrustedExclusions = Callable[[str, str], list | None]
+TrustedPlan = Callable[[str, str, str], Optional[dict]]  # typing.Optional: a runtime ``|`` needs Python 3.10
+TrustedExclusions = Callable[[str, str], Optional[list]]
 
 
 class AuditProtocolError(RuntimeError):

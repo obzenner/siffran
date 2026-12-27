@@ -16,7 +16,7 @@ class SpikePlanDraftError(ValueError):
     """The author draft or host-supplied sealed facts are not exact and closed."""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class SpikePlanDraft:
     image: str
     argv: tuple[str, ...]

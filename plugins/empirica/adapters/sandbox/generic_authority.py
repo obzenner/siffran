@@ -48,7 +48,7 @@ class GenericQualificationError(RuntimeError):
     pass
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericRuntimeInspection:
     runtime: dict[str, Any]
 
@@ -58,12 +58,12 @@ class PassiveGenericRuntimeInspector(Protocol):
             -> GenericRuntimeInspection: ...
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class GenericSpikesUnavailable:
     state: str = "spikes_unavailable"
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ResolvedGenericAuthority:
     backend: application.GenericQualifiedBackend
     docker_cli: Path

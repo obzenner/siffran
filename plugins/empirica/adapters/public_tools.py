@@ -8,9 +8,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-import jsonschema
-
 from application import protocol as _protocol
+from core import json_schema
 from core.confirmation import is_terminal
 
 READ_TOOL = "empirica_read"
@@ -76,10 +75,8 @@ def _author_action_schema() -> dict:
 
 
 def _checked_validator(schema: dict):
-    """Check one tool input schema against its metaschema once and return its validator."""
-    cls = jsonschema.validators.validator_for(schema)
-    cls.check_schema(schema)
-    return cls(schema)
+    """Check one tool input schema against the supported vocabulary once and return its validator."""
+    return json_schema.Validator(schema)
 
 
 _JSON_TYPES = ((bool, "boolean"), (int, "integer"), (float, "number"), (str, "string"))
@@ -230,7 +227,7 @@ class PublicTools:
         self._confirm = confirm
         self._artifact = _load_artifact()
         self._schemas = copy.deepcopy(self._artifact["schemas"]["model"])
-        # Built once per server: jsonschema.validate would re-check each schema on every call.
+        # Built once per server: each schema is checked once, when its validator is built.
         self._validators = {name: _checked_validator(schema) for name, schema in self._schemas.items()}
 
     def definitions(self) -> list[dict[str, object]]:
@@ -269,7 +266,7 @@ class PublicTools:
             return self._error("Unknown public Empirica tool.")
         try:
             self._validators[name].validate(arguments)
-        except jsonschema.ValidationError as exc:
+        except json_schema.ValidationError as exc:
             return self._error(f"Invalid {name} arguments: {exc.message}")
         assert isinstance(arguments, Mapping)
         read_error = self._read_argument_error(name, arguments)

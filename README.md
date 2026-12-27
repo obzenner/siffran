@@ -12,7 +12,7 @@ Plugins for [Claude Code](https://docs.claude.com/en/docs/claude-code) and the [
 
 ### Claude Code
 
-Requires Claude Code `>=2.1.278,<2.2.0` and `python3` (see [host support](doc/hosts.md#supported-surfaces)).
+Requires Claude Code `>=2.1.278,<2.2.0` and `python3` 3.9 or newer (see [host support](doc/hosts.md#supported-surfaces)). Nothing else to install: macOS's own `/usr/bin/python3` is enough, because Empirica uses only Python's standard library.
 
 ```text
 /plugin marketplace add obzenner/siffran

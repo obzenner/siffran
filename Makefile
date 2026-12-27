@@ -18,7 +18,18 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
 
+# BASE_PYTHON is the interpreter users' hosts run: a bare python3 with the standard library only (ADR-0074). It is
+# resolved here, from the PATH make started with, before the dev venv is put in front of it below: a later bare
+# `python3` is the venv's. PYTHON runs the checks and tests: `python3`, which is the locked dev interpreter once
+# `make dev-install` has built .venv (the tests use jsonschema as the reference validator, and Hypothesis). That the
+# runtime needs nothing but the standard library, down to the floor, is proven by empirica-runtime-check on
+# BASE_PYTHON and FLOOR_PYTHON, not by which Python the tests run on. FLOOR_PYTHON is a Python at the floor: stock
+# macOS /usr/bin/python3 is 3.9; elsewhere give a uv-managed one (FLOOR_PYTHON="$$(uv python find 3.9)").
+ifeq ($(origin BASE_PYTHON),undefined)
+BASE_PYTHON := $(shell command -v python3)
+endif
 PYTHON ?= python3
+FLOOR_PYTHON ?= /usr/bin/python3
 BACKEND ?= docker
 PLUGINS_DIR := plugins
 SCRIPTS := scripts
@@ -144,7 +155,7 @@ check-ci: ## Fast contributor gate except Pi and UI (PI_CHECKS=1 includes them),
 	@$(call RUN_SUITES,$(CI_SUITES))
 	@printf '\n$(BOLD)CI checks passed.$(RESET)\n'
 
-check-static: lint validate docs-check adr-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config
+check-static: lint validate docs-check adr-check empirica-runtime-check empirica-architecture-check empirica-architecture-unit-check contract-check empirica-docker-support-contract-check empirica-manifest-check obligations-check vendor-check activation-check empirica-claude-mcp-log-unit-check empirica-run-census-unit-check empirica-context-economy-unit-check claude-subagent-models-unit-check pi-canary-unit-check lifecycle-gates-unit-check pi-validator-unit-check skills-check suites-check ## Lint, manifests, skills, suite ownership, docs, ADRs, architecture validator and its tests, contracts, Docker support contract, vendor copies, activation, canary config, the standard-library runtime at the Python floor
 	@printf '$(BOLD)==> static suite ok$(RESET)\n'
 
 check-core: empirica-author-view-golden empirica-governance-dialog-golden empirica-bridge-composition-check empirica-sandbox-check empirica-spike-plan-draft-check empirica-generic-spike-application-check empirica-docker-planner-check empirica-generic-staging-check empirica-generic-authority-check empirica-generic-qualification-check empirica-generic-harness-check empirica-generic-execution-check empirica-run4-check dev-python ## Fast host-neutral contracts, malformed input, state, bridge, governance, composition, and generic sandbox boundaries
@@ -157,6 +168,7 @@ check-core: empirica-author-view-golden empirica-governance-dialog-golden empiri
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_LOCATION_TESTS)
 	@PYTHONPATH=$(PLUGINS_DIR)/empirica $(PYTHON) $(EMPIRICA_PUBLIC_TOOLS_TESTS)
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_author_view
+	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_json_schema
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(PYTHON) -m unittest -q test_context_economy
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_hitl_document
 	@cd $(PLUGINS_DIR)/empirica/tests && PYTHONPATH=.. $(DEV_PYTHON) -m unittest -q test_evidence_document_binding
@@ -204,7 +216,7 @@ check-core: empirica-author-view-golden empirica-governance-dialog-golden empiri
 		test_governance.GovernanceServiceTests.test_F2_a_pending_raise_with_the_run_total_spent_and_a_revision_left_offers_the_change_and_the_stop \
 		test_governance.GovernanceServiceTests.test_F2_a_pending_raise_with_the_run_total_spent_and_no_revision_left_names_the_stop_alone
 
-check-evidence: ## Fast evidence rules: citations, confirmation, scenarios, A1 boundaries, home isolation, host adapter contracts
+check-evidence: dev-python ## Fast evidence rules: citations, confirmation, scenarios, A1 boundaries, home isolation, host adapter contracts
 	@printf '$(BOLD)==> evidence suite$(RESET)\n'
 	@$(PYTHON) $(EMPIRICA_CITATION_TESTS)
 	@cd $(PLUGINS_DIR)/empirica/tests/v2 && PYTHONPATH=..:../.. $(PYTHON) -m unittest -q test_evidence_confirmation test_evidence_freshness test_evidence_hosts test_evidence_scenarios test_evidence_write_first test_a1_boundaries test_home_isolation test_public_host_path
@@ -231,14 +243,14 @@ observer-smoke: ## One timed smoke run of the observer at the realistic size (1,
 	@printf '$(BOLD)==> observer smoke run at 1,000 runs$(RESET)\n'
 	@cd $(PLUGINS_DIR)/empirica/tests/v2 && PYTHONPATH=.:..:../..:../../../../scripts $(PYTHON) -m unittest -v test_observer_smoke
 
-check-claude: ## Fast Claude payload, lifecycle translation, and fail-closed adapter tests
+check-claude: dev-python ## Fast Claude payload, lifecycle translation, and fail-closed adapter tests
 	@printf '$(BOLD)==> claude suite$(RESET)\n'
 	@$(PYTHON) $(EMPIRICA_CLAUDE_ADAPTER_TESTS)
 	@$(MAKE) --no-print-directory empirica-governance-host-check ARGS='-k host_owned'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k test_post_model_switch_updates_read_only_context_without_revoking_approval'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k ClaudeAuditorAliasTests'
 
-check-codex: methodologist-codex-check empirica-codex-check ## Fast Codex package, hook, payload, and MCP tests
+check-codex: methodologist-codex-check empirica-codex-check dev-python ## Fast Codex package, hook, payload, and MCP tests
 	@cd $(PLUGINS_DIR)/empirica/adapters/codex/tests && $(PYTHON) -m unittest -q \
 		test_codex_adapter.ExactV2ProfileTests.test_profile_id_is_the_exact_codex_registry_profile \
 		test_codex_adapter.ExactV2ProfileTests.test_stop_hook_deadline_is_pinned_for_bounded_stop_reconciliation \
@@ -252,7 +264,7 @@ check-codex: methodologist-codex-check empirica-codex-check ## Fast Codex packag
 		test_codex_adapter.StoreIsolationTests
 	@printf '$(BOLD)==> codex suite ok$(RESET)\n'
 
-check-pi: pi-governance-dialog-golden pi-bundle-check methodologist-pi-check empirica-pi-check pi-auditor-resolution-unit-check empirica-identity-pi-levels-check empirica-pi-private-bridge-check ## Fast Pi package, type, unit, guard, and bounded bridge tests — needs Node
+check-pi: dev-python pi-governance-dialog-golden pi-bundle-check methodologist-pi-check empirica-pi-check pi-auditor-resolution-unit-check empirica-identity-pi-levels-check empirica-pi-private-bridge-check ## Fast Pi package, type, unit, guard, and bounded bridge tests — needs Node
 	@printf '$(BOLD)==> pi suite ok$(RESET)\n'
 
 check-ui: ui-deps ## Fast observer-UI checks: every Vitest unit test (client, filters, layout, conventions, the elements and the page in happy-dom, properties over schema-derived rows and sheets, fixed fast-check seed; no watch, no coverage) and the audit — needs Node and make ui-install
@@ -413,6 +425,19 @@ vendor-check: ## Verify Empirica's obligation and runtime-contract vendor copies
 	@$(PYTHON) $(SCRIPTS)/check_contract_vendor.py
 
 .PHONY: activation-check
+.PHONY: empirica-runtime-check
+empirica-runtime-check: ## Check the runtime starts on a bare python3 and on FLOOR_PYTHON (default /usr/bin/python3, the 3.9 floor) with the standard library only: every module imports, every import is stdlib, every entry point starts, and below the floor one line says why (fails without a floor interpreter unless EMPIRICA_ALLOW_SKIP=1)
+	@printf '$(BOLD)==> empirica runtime: standard library only, at the Python floor$(RESET)\n'
+	@if command -v "$(FLOOR_PYTHON)" >/dev/null 2>&1; then \
+		$(BASE_PYTHON) $(SCRIPTS)/check_runtime_python.py --require-floor "$(BASE_PYTHON)" "$(FLOOR_PYTHON)"; \
+	elif [ "$${EMPIRICA_ALLOW_SKIP:-}" = 1 ]; then \
+		printf '$(DIM)note: no floor interpreter at FLOOR_PYTHON=$(FLOOR_PYTHON) — floor explicitly skipped (EMPIRICA_ALLOW_SKIP=1)$(RESET)\n'; \
+		$(BASE_PYTHON) $(SCRIPTS)/check_runtime_python.py "$(BASE_PYTHON)"; \
+	else \
+		printf 'error: no floor interpreter at FLOOR_PYTHON=$(FLOOR_PYTHON) (give a Python 3.9, or set EMPIRICA_ALLOW_SKIP=1 to skip the floor explicitly)\n' >&2; exit 1; \
+	fi
+	@$(BASE_PYTHON) $(SCRIPTS)/tests/test_check_runtime_python.py
+
 activation-check: ## Verify Empirica runtime isolation and thin Claude hook activation
 	@printf '$(BOLD)==> empirica activation$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/validate_empirica_activation.py
