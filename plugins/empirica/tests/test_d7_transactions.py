@@ -775,7 +775,7 @@ class D7TransactionTests(unittest.TestCase):
             coordinator = ProductionCoordinator(Workspace(), Harness(), Runs(), Artifacts(), profile, {})
             started = coordinator.handle({"type": "StartRun",
                 "selector": {"project": "p", "session": session}, "goal": "execution",
-                "control_mode": "auto" if profile.startswith("codex") else "deliberative",
+                "control_mode": "deliberative",
                 "invocation": {**TEST_INVOCATION, "signal": "transaction test"},
                 "budgets": {"max_spawns": 1, "max_audit_spawns": 1}}, "start")
             run_id = started["result"]["run"]["id"]

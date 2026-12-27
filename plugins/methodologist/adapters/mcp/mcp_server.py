@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Codex MCP adapter for the host-neutral Methodologist selection bridge.
+"""Claude Code MCP adapter for the host-neutral Methodologist selection bridge.
+
+Claude Code starts it from the plugin-root ``.mcp.json``, which resolves this file from ``CLAUDE_PLUGIN_ROOT``.
 
 This module translates MCP JSON-RPC into ``methodologist/v1`` requests.  It is
 deliberately stateless: the shared core remains authoritative for registry and
@@ -25,7 +27,7 @@ DEFAULT_PROTOCOL_VERSION = "2025-11-25"
 
 
 def _plugin_version() -> str:
-    manifest = _PLUGIN_ROOT / ".codex-plugin" / "plugin.json"
+    manifest = _PLUGIN_ROOT / ".claude-plugin" / "plugin.json"
     try:
         value = json.loads(manifest.read_text()).get("version")
     except (OSError, ValueError):
@@ -106,7 +108,7 @@ def _tool_result(arguments: object) -> dict[str, object]:
     methodology = arguments.get("methodology")
     reason = arguments.get("reason")
     if isinstance(methodology, str) and methodology.strip() and isinstance(reason, str) and reason.strip():
-        response = _selection(methodology.strip(), reason.strip(), "codex-mcp-selection")
+        response = _selection(methodology.strip(), reason.strip(), "mcp-selection")
         result = response["result"]
         if result.get("type") != "MethodologySelected":
             return {

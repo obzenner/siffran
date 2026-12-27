@@ -2772,7 +2772,7 @@
         },
         {
           "id": "governance/hosts",
-          "text": "Claude uses negotiated MCP form elicitation; Pi uses hasUI/select/input/confirm. Codex deliberative approval is unavailable. Reviewer configuration is host-owned and is not part of approval. Hosts observe the actual reviewer identity; availability, authorization and independence still fail closed. Operator hooks/RPC may answer; physical human identity and same-OS-principal isolation are not claimed. input_private remains unverified until native qualification."
+          "text": "Claude uses negotiated MCP form elicitation; Pi uses hasUI/select/input/confirm. Reviewer configuration is host-owned and is not part of approval. Hosts observe the actual reviewer identity; availability, authorization and independence still fail closed. Operator hooks/RPC may answer; physical human identity and same-OS-principal isolation are not claimed. input_private remains unverified until native qualification."
         },
         {
           "id": "governance/human_decisions",

@@ -218,7 +218,7 @@ class EvidenceConfirmationTests(EvidenceFixture):
         self.assertNotIn("evidence.confirmation_required", self.codes(self.report(drv, run_id)))
 
     def test_without_a_human_ingress_a_record_is_inert_from_the_moment_it_is_recorded(self):
-        drv, run_id = self.start(host_profile_id("codex-cli"), mode="auto", audit_retrieval=[],
+        drv, run_id = self.start(host_profile_id("claude-code"), mode="auto", audit_retrieval=[],
                                  delegation=True, interactive=False)
         for kind, ref, extra in (("web", URL, {}), ("runtime", NO_REF, {"spike_unavailable": "No harness."})):
             with self.subTest(kind=kind):
@@ -246,7 +246,7 @@ class EvidenceConfirmationTests(EvidenceFixture):
     def _auto_with_a_non_gating_claim(self):
         graph = canonical_graph(n_claims=2, kind="ordinary")
         graph["claims"][1]["gating"] = False  # C1 is deferred scope: outside what the run must approve
-        return self.start(host_profile_id("codex-cli"), mode="auto", graph=graph, audit_retrieval=[],
+        return self.start(host_profile_id("claude-code"), mode="auto", graph=graph, audit_retrieval=[],
                           delegation=True, interactive=False)
 
     def _claim_row(self, drv, run_id, claim="C1") -> dict:
@@ -317,7 +317,7 @@ class EvidenceConfirmationTests(EvidenceFixture):
         chain["claims"][1]["gating"] = False
         chain["claims"].append({**chain["claims"][1], "id": "C2", "text": "Claim C2 supports C1."})
         chain["edges"].append({"from": "C1", "to": "C2", "type": "SupportedBy"})
-        drv, run_id = self.start(host_profile_id("codex-cli"), mode="auto", graph=chain, audit_retrieval=[],
+        drv, run_id = self.start(host_profile_id("claude-code"), mode="auto", graph=chain, audit_retrieval=[],
                                  delegation=True, interactive=False)
         self.research(drv, run_id, "code", WORKSPACE_REF, claim="C1")
         self.assertIsNone(self._claim_row(drv, run_id, "C1")["missing"])

@@ -51,7 +51,7 @@ STALE_PHRASES = ("generic-sandbox-qualification", "probe_image", "probe_config",
                  "seven ordered probe", "600-second", "census equality", "service exits",
                  "declared internal private", "nonzero derives", "R7 resource policy")
 STALE_SCAN = ("contracts", "plugins/empirica/vendor/contracts", "doc", "plugins/empirica/skills",
-              "plugins/empirica/adapters/codex/README.md", "plugins/empirica/adapters/pi/README.md",
+              "plugins/empirica/adapters/pi/README.md",
               "README.md")
 # Historical records that describe the superseded design on purpose.
 STALE_EXEMPT = ("doc/design/specs/empirica-2.0-d5-evidence-workspace-spike.md", "doc/adr/")

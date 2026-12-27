@@ -15,8 +15,7 @@ import validate_pi_adapter as validator
 
 
 class PiValidatorTests(unittest.TestCase):
-    def test_conflicting_modes_and_retired_live_flag_fail_instead_of_skipping(self):
-        import validate_codex_adapter as codex
+    def test_conflicting_modes_fail_instead_of_skipping(self):
         with contextlib.redirect_stderr(io.StringIO()):
             for args in (["--package-only", "--test-file", "one.test.ts"],
                          ["--typecheck-only", "--test-file", "one.test.ts"],
@@ -24,31 +23,6 @@ class PiValidatorTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as failed:
                     validator.main(args)
                 self.assertEqual(failed.exception.code, 2)
-            with patch.object(sys, "argv", ["validate_codex_adapter.py", "--live"]), \
-                    patch.object(codex, "static_validate") as validate:
-                with self.assertRaises(SystemExit) as failed:
-                    codex.main()
-                self.assertEqual(failed.exception.code, 2)
-                validate.assert_not_called()
-
-    def test_empirica_is_not_available_on_codex(self):
-        """G10 (ADR-0069 G10-R1): the Codex marketplace must not list Empirica; Methodologist stays."""
-        import validate_codex_adapter as codex
-        with tempfile.TemporaryDirectory() as raw:
-            root = Path(raw).resolve()
-            (root / ".agents" / "plugins").mkdir(parents=True)
-            listing = root / ".agents" / "plugins" / "marketplace.json"
-            def entry(name):
-                return {"name": name, "source": {"source": "local", "path": f"./plugins/{name}"}}
-            with patch.object(codex, "ROOT", root):
-                listing.write_text(json.dumps({"plugins": [entry("methodologist")]}))
-                codex.static_validate()
-                listing.write_text(json.dumps({"plugins": [entry("methodologist"), entry("empirica")]}))
-                err = io.StringIO()
-                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
-                    codex.static_validate()
-        self.assertIn("Empirica is not available on Codex (ADR-0069 G10-R1); remove it from .agents/plugins/marketplace.json",
-                      err.getvalue())
 
     def test_package_only_stops_before_dynamic_adapter_layers(self):
         with tempfile.TemporaryDirectory() as raw:

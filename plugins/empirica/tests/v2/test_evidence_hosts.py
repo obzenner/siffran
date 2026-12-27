@@ -17,7 +17,6 @@ from test_evidence_confirmation import EvidenceFixture, URL, graph_with_decision
 from application.protocol import host_profile_id  # noqa: E402
 CLAUDE_PROFILE = host_profile_id("claude-code")
 PI_PROFILE = host_profile_id("pi")
-CODEX_PROFILE = host_profile_id("codex-cli")
 
 
 class Human:
@@ -228,7 +227,7 @@ class MediatorTests(MediatorFixture):
         self.assertEqual(self.left(drv, run_id), before)
 
     def test_route_unavailable_shows_no_dialog_and_keeps_the_requirement_visible(self):
-        drv, run_id = self.start(host_profile_id("codex-cli"), mode="auto", audit_retrieval=[],
+        drv, run_id = self.start(host_profile_id("claude-code"), mode="auto", audit_retrieval=[],
                                  delegation=True, interactive=False)
         self.research(drv, run_id, "web", URL)
         human = Human(accept(d1="confirm"))

@@ -43,11 +43,9 @@ def _declared_tools(definition: Path) -> list[str]:
 def audit_retrieval(profile_id: str) -> list[str]:
     """The retrieval kinds the profile's auditor is observed to cover, sorted.
 
-    Claude reads the plugin-owned auditor definition; Codex has no auditor. Pi observes its own set from
+    Claude reads the plugin-owned auditor definition. Pi observes its own set from
     the live preflight in TypeScript and sends it, so it has no answer here."""
     host = _proto.host_profile(profile_id)["host_id"]
-    if host == "codex-cli":
-        return []
     if host != "claude-code":
         raise KeyError(profile_id)
     kinds = {kind for tool in _declared_tools(_CLAUDE_AUDITOR) for kind in _CLAUDE_TOOL_RETRIEVAL.get(tool, ())}
@@ -69,7 +67,7 @@ def provenance(
     ``human_surface`` is what the host observes it can show a human at start; a host that cannot yet tell
     (Claude's hook runs before the MCP client has declared form elicitation) starts ``unobserved`` and records
     ``human`` or ``unavailable`` through the private ingress inside ``report_convergence``. A host that knows at
-    start (Pi's ``ctx.hasUI``) or has no human ingress at all (Codex) passes its answer. ``session`` is where the host
+    start (Pi's ``ctx.hasUI``) or has no human ingress at all (a delegated run) passes its answer. ``session`` is where the host
     observed the session to live (``{"label", "locator"}``); a host that observed nothing passes none and the member is
     absent: the value is then unknown, never invented."""
     delegation_env = _proto.host_profile(profile_id)["delegation_env"]

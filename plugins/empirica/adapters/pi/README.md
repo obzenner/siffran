@@ -1,7 +1,7 @@
 # Empirica Pi adapter (v2)
 
 This is the v2-only Pi translation shell. It exposes the same public author/read/report
-surface as the Claude and Codex adapters and owns no convergence policy.
+surface as the Claude adapter and owns no convergence policy.
 
 ## Capability profile
 

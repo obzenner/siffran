@@ -8,7 +8,7 @@ argument-hint: "[--auto] <goal>"
 
 # Empirica — empirical convergence
 
-Never edit operational state under `~/.empirica-plugin/` or knowledge under `refs/empirica/*` directly, and never create Empirica state under `.claude/`, `.codex/`, or `.pi/`.
+Never edit operational state under `~/.empirica-plugin/` or knowledge under `refs/empirica/*` directly, and never create Empirica state under `.claude/` or `.pi/`.
 
 ## 1. Non-negotiables
 

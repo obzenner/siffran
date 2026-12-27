@@ -237,8 +237,6 @@ class BridgeV2Tests(unittest.TestCase):
             _PLUGIN_ROOT / "adapters/claude/tests/test_claude_adapter.py",
             _PLUGIN_ROOT / "adapters/claude/tests/test_activation_lifecycle.py",
             _PLUGIN_ROOT / "adapters/claude/tests/test_claude_adapter_conformance.py",
-            _PLUGIN_ROOT / "adapters/codex/tests/test_codex_adapter.py",
-            _PLUGIN_ROOT / "adapters/codex/tests/test_codex_adapter_conformance.py",
         )
         for path in bridge_tests:
             source = path.read_text(encoding="utf-8")
@@ -248,7 +246,6 @@ class BridgeV2Tests(unittest.TestCase):
         test_roots = (
             _PLUGIN_ROOT / "tests",
             _PLUGIN_ROOT / "adapters/claude/tests",
-            _PLUGIN_ROOT / "adapters/codex/tests",
         )
         for root in test_roots:
             for path in root.rglob("*.py"):

@@ -176,7 +176,7 @@ class SkillOrderTests(unittest.TestCase):
     # (D) The judgment, in its shortest positive form. Everything else was enforced by a schema, a contract reason or the
     # start refusals, or shown by the author view, the start context or a reference (the S10 report maps each sentence).
     JUDGMENT = (
-        "Never edit operational state under `~/.empirica-plugin/` or knowledge under `refs/empirica/*` directly, and never create Empirica state under `.claude/`, `.codex/`, or `.pi/`.",
+        "Never edit operational state under `~/.empirica-plugin/` or knowledge under `refs/empirica/*` directly, and never create Empirica state under `.claude/` or `.pi/`.",
         "Treat training-weight knowledge as hypothesis: discharge load-bearing claims against evidence or surface them as unverified.",
         "**Experiments go through Empirica only.** During an active run, every experimental workload is an `empirica_observe` `spike_request`; never run one through the ambient host shell, `docker run`, or `docker exec`, including after an unavailable or refused result. Neither an image-acquisition approval nor read-only inspection substitutes for one.",
         "**Do not read any file, including a skill reference, before the `investigate` witness is admitted\n(route \u2192 graph \u2192 approved configuration).**",
@@ -666,10 +666,6 @@ class HostsDocRuntimeTests(unittest.TestCase):
 
     def test_the_skill_interval_is_read_from_the_contract(self):
         self.assertIn(activation.pi_interval(activation.PI_PROFILE), activation.REQUIRED_SKILL_DISCLOSURES)
-
-    def test_the_skill_claims_no_codex_range(self):
-        """G10 (ADR-0069 G10-R1): Empirica does not run on Codex, so the skill is not required to disclose a Codex range."""
-        self.assertFalse([t for t in activation.REQUIRED_SKILL_DISCLOSURES if "0.146" in t or "odex" in t])
 
 
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "plugins/empirica/hooks/hooks.json"

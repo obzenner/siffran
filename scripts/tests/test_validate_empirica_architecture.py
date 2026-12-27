@@ -103,15 +103,15 @@ class ArchitectureValidatorTests(unittest.TestCase):
         self.assertIn(va.RULE_DEP_PY, self._ids(diags))
         self.assertTrue(any("application" in d.message and "adapters.state" in d.message for d in diags), diags)
 
-    # --- §5 case 4: Claude adapter imports Codex adapter (cross-host) ---------
+    # --- §5 case 4: Claude adapter imports Pi adapter (cross-host) ---------
 
-    def test_04_claude_imports_codex_cross_host(self):
+    def test_04_claude_imports_pi_cross_host(self):
         cfg = base_config()
         self._write("adapters/claude/__init__.py", "")
-        self._write("adapters/claude/x.py", "from adapters.codex import y\n")
+        self._write("adapters/claude/x.py", "from adapters.pi import y\n")
         diags = va.check_python_dependencies(cfg, self.pkg, self._py_files(cfg))
         self.assertIn(va.RULE_DEP_PY, self._ids(diags))
-        self.assertTrue(any("adapters.codex" in d.message for d in diags), diags)
+        self.assertTrue(any("adapters.pi" in d.message for d in diags), diags)
 
     # --- §5 case 5: adapter imports/calls a domain adjudicator -----------------
 

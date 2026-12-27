@@ -162,7 +162,7 @@ class ThirdState(HostFaithful):
         self.assertEqual(self.route(drv, run_id), "unavailable")
 
     def test_a_run_without_a_human_ingress_is_unavailable_at_once(self):
-        drv, run_id = self.start(host_profile_id("codex-cli"), mode="auto", audit_retrieval=[], delegation=True,
+        drv, run_id = self.start(host_profile_id("claude-code"), mode="auto", audit_retrieval=[], delegation=True,
                                  interactive=False, human_surface="unobserved")
         self.research(drv, run_id, "web", URL)
         # an auto run asks no one: the record is inert, so no reason names a route and there is no batch to ask

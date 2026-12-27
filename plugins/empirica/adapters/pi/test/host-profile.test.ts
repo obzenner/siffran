@@ -110,7 +110,6 @@ test("each reviewed inventory records the Pi generation its package declares (pe
 test("parseHostProfiles accepts the shipped document and returns the policy per profile", () => {
   const parsed = parseHostProfiles(document());
   assert.deepEqual(auditLaunchPolicyFor(parsed, HOST_PROFILE_ID), AUDIT_LAUNCH_POLICY);
-  assert.throws(() => auditLaunchPolicyFor(parsed, "codex@0.146.0"), /declares no audit_launch_policy/);
   assert.throws(() => auditLaunchPolicyFor(parsed, "unknown@1"), /declares no audit_launch_policy/);
 });
 

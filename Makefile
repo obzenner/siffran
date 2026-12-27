@@ -105,11 +105,9 @@ EMPIRICA_IDENTITY_TESTS := $(PLUGINS_DIR)/empirica/tests/test_identity.py
 EMPIRICA_HOST_RUNTIME_TESTS := $(PLUGINS_DIR)/empirica/tests/test_host_runtime.py
 EMPIRICA_IDENTITY_PI_LEVEL_TESTS := $(PLUGINS_DIR)/empirica/tests/test_identity_pi_levels.py
 EMPIRICA_ARCHITECTURE_TESTS := $(SCRIPTS)/tests/test_validate_empirica_architecture.py
-METHODOLOGIST_CODEX_MCP_TESTS := $(PLUGINS_DIR)/methodologist/adapters/codex/tests/test_mcp_server.py
+METHODOLOGIST_MCP_TESTS := $(PLUGINS_DIR)/methodologist/adapters/mcp/tests/test_mcp_server.py
 EMPIRICA_CLAUDE_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/claude/tests/test_claude_adapter.py
 EMPIRICA_CLAUDE_ADAPTER_CONFORMANCE_TESTS := $(PLUGINS_DIR)/empirica/adapters/claude/tests/test_claude_adapter_conformance.py
-EMPIRICA_CODEX_ADAPTER_TESTS := $(PLUGINS_DIR)/empirica/adapters/codex/tests/test_codex_adapter.py
-EMPIRICA_CODEX_ADAPTER_CONFORMANCE_TESTS := $(PLUGINS_DIR)/empirica/adapters/codex/tests/test_codex_adapter_conformance.py
 METHODOLOGIST_CORE_TESTS := $(PLUGINS_DIR)/methodologist/tests/test_core.py
 MARKETPLACE := .claude-plugin/marketplace.json
 
@@ -130,7 +128,7 @@ endif
 
 .PHONY: help
 help: ## Show this help (generated from target descriptions)
-	@printf '$(BOLD)siffran$(RESET) — Claude Code, Codex, and Pi plugin collection\n\n'
+	@printf '$(BOLD)siffran$(RESET) — Claude Code and Pi plugin collection\n\n'
 	@printf '$(BOLD)Usage:$(RESET) make <target>\n\n'
 	@awk 'BEGIN {FS = ":.*?## "} \
 		/^## ---/ { printf "\n$(BOLD)%s$(RESET)\n", substr($$0, 8); next } \
@@ -149,16 +147,16 @@ help: ## Show this help (generated from target descriptions)
 # one status line each, the full log only for a failure). Each test module belongs to exactly one
 # fast suite or to a named integration target (guarded by scripts/tests/test_suite_ownership.py).
 # `make check JOBS=<n>` caps how many run at once; the scheduling rule is owned by doc/testing.md.
-FAST_SUITES := static core evidence observer claude codex pi ui
-CI_SUITES := static core evidence observer claude codex
+FAST_SUITES := static core evidence observer claude pi ui
+CI_SUITES := static core evidence observer claude
 ifeq ($(PI_CHECKS),1)
 CI_SUITES += pi ui
 endif
 RUN_SUITES = $(PYTHON) $(SCRIPTS)/run_suites.py $(foreach s,$1,$(s)='$(MAKE) --no-print-directory check-$(s)')
 
-.PHONY: check check-ci check-static check-core check-evidence check-observer check-claude check-codex check-pi check-ui pi-governance-dialog-golden
+.PHONY: check check-ci check-static check-core check-evidence check-observer check-claude check-pi check-ui pi-governance-dialog-golden
 
-check-core check-observer check-claude check-codex check-pi \
+check-core check-observer check-claude check-pi \
 empirica-bridge-composition-check empirica-core-integration empirica-v2-check \
 empirica-host-integration empirica-governance-bridge-check: \
 export EMPIRICA_SANDBOX_HOME := $(EMPIRICA_TEST_SANDBOX_HOME)
@@ -259,26 +257,12 @@ observer-smoke: ## One timed smoke run of the observer at the realistic size (1,
 	@printf '$(BOLD)==> observer smoke run at 1,000 runs$(RESET)\n'
 	@cd $(PLUGINS_DIR)/empirica/tests/v2 && PYTHONPATH=.:..:../..:../../../../scripts $(PYTHON) -m unittest -v test_observer_smoke
 
-check-claude: dev-python ## Fast Claude payload, lifecycle translation, and fail-closed adapter tests
+check-claude: methodologist-mcp-check dev-python ## Fast Claude payload, lifecycle translation, fail-closed adapter, and Methodologist MCP tests
 	@printf '$(BOLD)==> claude suite$(RESET)\n'
 	@$(PYTHON) $(EMPIRICA_CLAUDE_ADAPTER_TESTS)
 	@$(MAKE) --no-print-directory empirica-governance-host-check ARGS='-k host_owned'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k test_post_model_switch_updates_read_only_context_without_revoking_approval'
 	@$(MAKE) --no-print-directory empirica-activation-lifecycle-check ARGS='-k ClaudeAuditorAliasTests'
-
-check-codex: methodologist-codex-check empirica-codex-check dev-python ## Fast Codex package, hook, payload, and MCP tests
-	@cd $(PLUGINS_DIR)/empirica/adapters/codex/tests && $(PYTHON) -m unittest -q \
-		test_codex_adapter.ExactV2ProfileTests.test_profile_id_is_the_exact_codex_registry_profile \
-		test_codex_adapter.ExactV2ProfileTests.test_stop_hook_deadline_is_pinned_for_bounded_stop_reconciliation \
-		test_codex_adapter.ExactV2ProfileTests.test_transport_dispatches_via_bridge_handle_with_profile_and_no_cwd \
-		test_codex_adapter.CorrelationTests \
-		test_codex_adapter.OfficialShapeTests \
-		test_codex_adapter.StartRunTests \
-		test_codex_adapter.ResolveRunTests \
-		test_codex_adapter.RemovedAndTrustedSurfacesTests \
-		test_codex_adapter.UnsupportedLifecycleTests.test_stop_fails_closed_when_evaluation_transport_breaks_after_resolution \
-		test_codex_adapter.StoreIsolationTests
-	@printf '$(BOLD)==> codex suite ok$(RESET)\n'
 
 check-pi: dev-python pi-governance-dialog-golden pi-bundle-check methodologist-pi-check empirica-pi-check pi-auditor-resolution-unit-check empirica-identity-pi-levels-check empirica-pi-private-bridge-check ## Fast Pi package, type, unit, guard, and bounded bridge tests — needs Node
 	@printf '$(BOLD)==> pi suite ok$(RESET)\n'
@@ -339,10 +323,8 @@ empirica-v2-check: dev-python ## Diagnose v2 behavior with unittest discovery (t
 empirica-activation-lifecycle-check: ## Check isolated Claude hook lifecycle (ARGS="-k test_name" selects cases)
 	@$(PYTHON) $(EMPIRICA_ACTIVATION_TESTS) $(ARGS)
 
-empirica-host-integration: empirica-activation-lifecycle-check empirica-governance-bridge-check ## Diagnose simulated Claude/Codex/Pi lifecycle conformance
-	@$(PYTHON) $(EMPIRICA_CODEX_ADAPTER_TESTS)
+empirica-host-integration: empirica-activation-lifecycle-check empirica-governance-bridge-check ## Diagnose simulated Claude/Pi lifecycle conformance
 	@$(PYTHON) $(EMPIRICA_CLAUDE_ADAPTER_CONFORMANCE_TESTS)
-	@$(PYTHON) $(EMPIRICA_CODEX_ADAPTER_CONFORMANCE_TESTS)
 
 .PHONY: test
 test: check ## Alias for the complete fast contributor gate, including validator unit tests
@@ -496,11 +478,10 @@ methodologist-pi-check: node_modules ## Validate the Methodologist Pi adapter pa
 	@printf '$(BOLD)==> methodologist Pi adapter$(RESET)\n'
 	@$(PYTHON) $(SCRIPTS)/validate_pi_adapter.py plugins/methodologist
 
-.PHONY: methodologist-codex-check
-methodologist-codex-check: ## Deterministically validate the Methodologist Codex package and MCP bridge
-	@printf '$(BOLD)==> methodologist Codex package$(RESET)\n'
-	@$(PYTHON) $(SCRIPTS)/validate_codex_plugin.py
-	@$(PYTHON) $(METHODOLOGIST_CODEX_MCP_TESTS)
+.PHONY: methodologist-mcp-check
+methodologist-mcp-check: ## Test the Methodologist MCP server Claude Code starts from .mcp.json (stdio JSON-RPC to the methodologist/v1 bridge)
+	@printf '$(BOLD)==> methodologist MCP server$(RESET)\n'
+	@$(PYTHON) $(METHODOLOGIST_MCP_TESTS)
 
 .PHONY: pi-bundle-check
 pi-bundle-check: node_modules ## Validate repository-root Pi package composition without rerunning adapter tests
@@ -572,11 +553,6 @@ pi-subagents-inventory: node_modules ## Regenerate the reviewed inventory of the
 
 pi-preflight-fixture: node_modules ## Re-capture the real preflight fixture of the pi-subagents at PACKAGE_ROOT (default: the devDependency)
 	@node $(SCRIPTS)/capture_pi_preflight_fixture.mjs --package-root "$(or $(PACKAGE_ROOT),$(CURDIR)/node_modules/pi-subagents)"
-
-.PHONY: empirica-codex-check
-empirica-codex-check: ## Validate the Empirica Codex manifest, hooks, and package layout (no host execution)
-	@printf '$(BOLD)==> empirica Codex adapter$(RESET)\n'
-	@$(PYTHON) $(SCRIPTS)/validate_codex_adapter.py
 
 # Empirica target-state architecture validator. Structural-only: ownership/dependency
 # direction, subtraction (forbidden files/symbols/fields/actions/protocols), thin hooks,

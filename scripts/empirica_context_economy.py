@@ -3,7 +3,7 @@
 
 QUAL-1 D6: the qualification ``context_economy`` row needs a reproducible counter so independent
 operators produce identical totals. The measurement object is the rendered model-visible tool result
-TEXT each Empirica tool returns (Pi ``content`` text; Claude/Codex MCP ``content`` text) — counted
+TEXT each Empirica tool returns (Pi ``content`` text; Claude MCP ``content`` text) — counted
 as-is in Unicode code points, never parsed as JSON. The envelope size is reported SEPARATELY as
 "normalized envelope bytes": the UTF-8 byte length of one canonical compact reserialization of the
 extracted text-only result. It is a normalized figure (native MCP field-name normalization/extraction is the

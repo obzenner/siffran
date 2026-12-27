@@ -14,7 +14,7 @@ tags:
 
 ## Context and Problem Statement
 
-Every host starts Empirica as a bare `python3`: the Claude Code hooks (`hooks/hooks.json`), the Codex hooks, the Pi
+Every host starts Empirica as a bare `python3`: the Claude Code hooks (`hooks/hooks.json`), the Pi
 extension's two bridges and the MCP server. Nothing installs packages for Empirica's users. Yet the runtime imported
 the third-party `jsonschema` and `referencing` at module load (`application/protocol.py`, `application/run_state.py`,
 `adapters/governance.py`, `adapters/public_tools.py`). Only the repository's own `.venv` had them, through

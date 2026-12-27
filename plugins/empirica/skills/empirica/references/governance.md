@@ -24,7 +24,7 @@ Auto is opt-in through explicit `/empirica --auto <goal>`. It is bounded automat
 
 **Ending a turn.** One table decides how a turn ends, by control mode and run state, the same on Claude and Pi. A pause or a settlement never approves, confirms or terminalizes anything, and in deliberative mode a step that would end the run without converging (`stopped_*`) asks the human first (`governance.terminal_stop_pending`).
 
-Reviewer configuration comes from the host, never from the author, and observed audit independence remains required for convergence: unavailable or same-identity-class reviewers block before launch, and audit identity classification and its fail-closed cases are owned by the [audit guide](audit.md#independence-reporting). Empirica does not run on Codex. The operator-side setup is in `doc/governance-operations.md`.
+Reviewer configuration comes from the host, never from the author, and observed audit independence remains required for convergence: unavailable or same-identity-class reviewers block before launch, and audit identity classification and its fail-closed cases are owned by the [audit guide](audit.md#independence-reporting). The operator-side setup is in `doc/governance-operations.md`.
 
 ## Human confirmations are not configuration
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for the Codex MCP translation boundary (stdlib only)."""
+"""Regression tests for the Methodologist MCP translation boundary (stdlib only)."""
 from __future__ import annotations
 
 import json
@@ -8,9 +8,9 @@ import sys
 import unittest
 from pathlib import Path
 
-CODEX_ADAPTER = Path(__file__).resolve().parents[1]
-PLUGIN_ROOT = CODEX_ADAPTER.parents[1]
-sys.path.insert(0, str(CODEX_ADAPTER))
+MCP_ADAPTER = Path(__file__).resolve().parents[1]
+PLUGIN_ROOT = MCP_ADAPTER.parents[1]
+sys.path.insert(0, str(MCP_ADAPTER))
 
 from mcp_server import TOOL_NAME, handle_message  # noqa: E402
 
@@ -41,7 +41,7 @@ class TestMessages(unittest.TestCase):
                     "name": TOOL_NAME,
                     "arguments": {
                         "methodology": "formal-reasoning",
-                        "reason": "test the Codex bridge",
+                        "reason": "test the MCP bridge",
                     },
                 },
             }
@@ -76,7 +76,7 @@ class TestStdio(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
         ]
         completed = subprocess.run(
-            [sys.executable, str(CODEX_ADAPTER / "mcp_server.py")],
+            [sys.executable, str(MCP_ADAPTER / "mcp_server.py")],
             input="".join(json.dumps(item) + "\n" for item in messages),
             text=True,
             capture_output=True,

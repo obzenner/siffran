@@ -229,9 +229,6 @@
     "claude-code": {
       "delegation_env": "EMPIRICA_AUTO_DELEGATION"
     },
-    "codex-cli": {
-      "delegation_env": "EMPIRICA_AUTO_DELEGATION"
-    },
     "pi+pi-subagents-foreground-audit-v1": {
       "delegation_env": "EMPIRICA_AUTO_DELEGATION"
     }
